@@ -2748,6 +2748,8 @@
     <form method="dialog" class="measure-head">
       <button type="submit" class="mp-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="measure-from">Geri</span></button>
       <h2 id="measure-title"></h2>
+      <details class="mp-more" id="measure-more"><summary aria-label="Diğer seçenekler">•••</summary>
+        <button type="button" data-measure-row="pin">Bugün’de ilk sıraya taşı</button></details>
     </form>
     <div id="measure-content">
       <div class="mp-period" id="measure-period" role="group" aria-label="Dönem"></div>
@@ -2760,6 +2762,7 @@
         <strong class="mp-value" id="measure-value"></strong>
         <p class="mp-side" id="measure-side"></p>
         <p class="mp-status" id="measure-status"></p>
+        <p class="mp-status mp-say" id="measure-say"></p>
       </div>
       <div class="mp-scene" id="measure-scene" hidden></div>
       <div class="hc-perm-host" id="measure-perm" data-hc-perm=""></div>
@@ -2775,6 +2778,8 @@
         <div class="mp-legend"></div>
       </section>
       <div id="measure-day"></div>
+      <div id="measure-today"></div>
+      <div id="measure-rows"></div>
       <div id="measure-lab">
       <section data-measure="sleep" data-title="Uyku" hidden>
         <div class="mp-card mp-rows" id="lab-sleep-debt-box"></div>
@@ -2862,7 +2867,7 @@
         </div>
       </section>
       </div>
-      <div class="mp-card mp-rows" id="measure-rows"></div>
+      <p class="mp-source" id="measure-source"></p>
     </div>
   </dialog>
 

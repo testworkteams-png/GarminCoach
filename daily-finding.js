@@ -187,11 +187,13 @@
   function relTemplates(ctx) {
     const out = [];
     const pending = [];
+    const same = []; // v567 — kaydı yeten ama olumsuz etkisi görünmeyen karşılaştırmalar
     const { byDay, days, latestDay } = ctx;
     const latest = latestDay ? byDay.get(latestDay) : null;
-    const add = (f, cmp, label) => {
+    const add = (f, cmp, label, id) => {
       if (f) out.push(f);
       else if (cmp && !cmp.ready) pending.push({ label, have: Math.min(cmp.nRisk, MIN_GROUP) + Math.min(cmp.nRef, MIN_GROUP) });
+      else if (cmp && id) same.push(id);
     };
 
     // 1) Uyku süresi → aynı sabahın dinlenik nabzı / HRV'si
@@ -215,7 +217,8 @@
             general: `Uykunu ${fmtDur(sleepT.hi)} üstünde tutmaya çalış; vücudun bunu ${mk === "rhr" ? "daha sakin bir nabızla" : "daha yüksek HRV ile"} ödüllendiriyor.`,
           }),
           cmp,
-          "Uyku süresi ↔ sabah değerleri"
+          "Uyku süresi ↔ sabah değerleri",
+          `sleep_${mk}`
         );
       }
     }
@@ -244,7 +247,8 @@
             general: `Yatış saatini ${fmtBed(bedT.lo)} civarında sabitlemek ${mk === "hrv" ? "HRV'ni" : "derin uykunu"} destekliyor.`,
           }),
           cmp,
-          "Yatış saati ↔ uyku kalitesi"
+          "Yatış saati ↔ uyku kalitesi",
+          `bed_${mk}`
         );
       }
     }
@@ -272,7 +276,8 @@
             general: "Yoğun antrenmanların arasına hafif bir gün koymaya devam et; toparlanma bedeli verinde görünüyor.",
           }),
           cmp,
-          "Antrenman ↔ gece toparlanması"
+          "Antrenman ↔ gece toparlanması",
+          `train_${mk}`
         );
       }
     }
@@ -401,7 +406,7 @@
         );
       }
     }
-    return { out, pending };
+    return { out, pending, same };
   }
 
   // Kişisel sapma: bugünkü değer önceki 14 günle (en az 7 gün) kıyaslanır; seri ve rekor.
@@ -754,5 +759,20 @@
       x=>x<=limits.lo ? "risk" : x>=limits.hi ? "ref" : null, METRICS.rhr);
   }
 
-  window.VitalArcFinding = { stepComparison, render, revealFirst, _test: { buildCtx, relTemplates, devFindings, compare, tertiles } };
+  // v567 — Ölçüm ekranındaki "ne etkiliyor": aynı karşılaştırmaların o ölçüme ait olanları, en belirgini önce.
+  // Satırda adı geçen etken bulgu çıkarmadıysa nedeni yazılır: olumsuz etkisi görünmüyordur ya da kaydı yetmiyordur.
+  const EFFECTS = {
+    sleep: { bed_deep: "Yatış saatinin derin uykuna", steps_deep: "" },
+    hrv: { sleep_hrv: "Uyku sürenin", bed_hrv: "Yatış saatinin", train_hrv: "Antrenmanın", stress_hrv: "" },
+    hr: { sleep_rhr: "Uyku sürenin", train_rhr: "Antrenmanın" },
+  };
+  function effects(state, key) {
+    const names = EFFECTS[key], { out, same } = relTemplates(buildCtx(state));
+    const found = out.filter((f) => Object.hasOwn(names, f.id)).sort((a, b) => b.score - a.score);
+    const rest = Object.keys(names).filter((id) => names[id] && !found.some((f) => f.id === id))
+      .map((id) => names[id] + (same.includes(id) ? " olumsuz bir etkisi görünmüyor." : " etkisini görmek için kayıtların henüz yetmiyor."));
+    return { found, rest };
+  }
+
+  window.VitalArcFinding = { effects, stepComparison, render, revealFirst, _test: { buildCtx, relTemplates, devFindings, compare, tertiles } };
 })();

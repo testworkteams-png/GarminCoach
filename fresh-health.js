@@ -23,7 +23,7 @@ window.VitalArcHealthDetail = (() => {
   const mean = values => values.length ? values.reduce((n,v)=>n+v,0)/values.length : null;
   // Bu ölçümler kendi ekranında açılır; pencerede vücut, tahlil, ilaç, bulgular, cilt sıcaklığı ve uyku ritmi kalır.
   const screens = {heart:"hr", hr:"hr", hrv:"hrv", sleep:"sleep", resp:"resp_spo2", resp_spo2:"resp_spo2", bb:"bb", stress:"stress", bp:"bp", ecg:"ecg"};
-  const titles = {body:"Vücut analizi", labs:"Tahliller", meds:"İlaç ve takviye", findings:"Kişisel bulgular", temp:"Cilt sıcaklığı", rhythm:"Uyku"};
+  const titles = {body:"Vücut analizi", labs:"Tahliller", meds:"İlaç ve takviye", findings:"Kişisel bulgular", temp:"Cilt sıcaklığı", rhythm:"Uyku", why_hrv:"HRV’mi ne etkiliyor?", why_hr:"Nabzımı ne etkiliyor?"};
   const tabs = {rhythm:["Bulgular","Ritim"], body:["Özet","Geçmiş","Karşılaştır"],
     meds:["Bugün","Listem","Geçmiş"], labs:["Sonuçlar","Değişim","Raporlar"]};
   // v396 — Ayrıntıda ve kutucukta gösterilen Health Connect türleri (izin kapalıysa bağlamsal satır).
@@ -115,9 +115,19 @@ window.VitalArcHealthDetail = (() => {
         halves.map(g=>row(number(g.steps)+" adım",duration(g.sleep))+`<progress aria-label="Uyku süresi" max="${Math.max(1,...halves.map(h=>h.sleep))}" value="${Math.max(0,g.sleep)}"></progress>`).join("");
     }
     const reactions = key === "findings" ? reactionCards(date) : "";
-    return (reactions ? card("Vücut tepkileri · 14 gün",reactions) : "") + card("Adım ve ertesi sabahın uykusu",`<p>Son 30 gece · ${data.length} eşleşme</p>${summary}
+    return (reactions ? card("Vücut tepkileri · 14 gün",reactions) : "") + (key === "rhythm" ? compared("sleep") : "") + card("Adım ve ertesi sabahın uykusu",`<p>Son 30 gece · ${data.length} eşleşme</p>${summary}
       <p>Önceki günün adım sayısına göre iki grubun ortalaması. Bu ilişki neden göstermez.</p>`)+
       "<details><summary>Gün gün karşılaştır</summary>"+data.map(x=>row(fmtDateDmy(x.date),number(x.steps)+" adım · "+duration(x.sleep))).join("")+"</details>";
+  }
+  // v567 — Ölçümün "ne etkiliyor" bulguları. Ne yapılacağını burası değil, ölçüm ekranındaki Bugün kartı söyler; iki ayrı öneri çıkmaz.
+  function compared(k) {
+    if (!VitalArcPlan.can("biometrics_lab")) return "";
+    const {found,rest} = VitalArcFinding.effects(state,k);
+    const plain = text => { const t = text.replace("≤","en çok").replace("≥","en az"); return t[0].toLocaleUpperCase("tr-TR")+t.slice(1); };
+    return found.map(f=>`<section class="fm-card fh-effect"><p>${e(f.text)}</p>${
+      f.bars.map(b=>row(plain(b.label)+" · "+b.n+" gün",b.txt)).join("")}</section>`).join("")+
+      (rest.length ? `<section class="fm-card fh-effect">${rest.map(text=>`<p>${e(text)}</p>`).join("")}</section>` : "")+
+      '<p class="mp-note">Son 90 günün karşılaştırması. İkisinin birlikte değiştiğini gösterir, birinin öbürüne yol açtığını kanıtlamaz.</p>';
   }
   function trend(values,unit) {
     const valid = values.filter(Number.isFinite);
@@ -263,7 +273,7 @@ window.VitalArcHealthDetail = (() => {
   }
   function draw() {
     const labels = tabs[key] || [], perm = PERM[key] || "";
-    const content = ({body,labs,meds,findings,temp,rhythm})[key]();
+    const content = ({body,labs,meds,findings,temp,rhythm,why_hrv:()=>compared("hrv"),why_hr:()=>compared("hr")})[key]();
     const bars = dialog.open ? [...dialog.querySelectorAll(".fh-tabs")] : [];
     dialog.innerHTML = `<header><h2 id="fh-title">${titles[key]}</h2>${action("close","Kapat")}</header>
       ${labels.length ? `<div class="fh-tabs">${labels.map((label,i)=>action("tab:"+i,label,tab===i)).join("")}</div>` : ""}

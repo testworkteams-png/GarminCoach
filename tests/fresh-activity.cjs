@@ -86,8 +86,8 @@ module.exports = async (page, owner) => {
       }
       if (id) {
         // v559 — Üç ekran da öbür ölçümlerin düzenindedir: başlıkta değer, altında düzey çizimi, kartlar ve kaynak.
-        const part = d.querySelector("[data-measure]:not([hidden])"), shown = part.innerText+" "+text("rows");
-        check(values.length===30 && values.at(-1)!=null && part.querySelector(".mp-scene").offsetHeight && text("rows").includes("Kaynak"),"Kondisyon "+key);
+        const part = d.querySelector("[data-measure]:not([hidden])"), shown = part.innerText+" "+text("source");
+        check(values.length===30 && values.at(-1)!=null && part.querySelector(".mp-scene").offsetHeight && text("source").startsWith("Kaynak: "),"Kondisyon "+key);
         check(part.querySelector(".mp-value").textContent==={vo2:"45 ml/kg/dk",endurance:"5.300 puan",fitness_age:"32 yaş"}[key],"Kondisyon değeri "+part.querySelector(".mp-value").textContent);
         check(!/\d\.\d{1,2}(?!\d)|NaN|undefined|null/.test(shown),"Virgüllü ondalık "+shown);
         if (key!=="fitness_age") check(listed.includes(part.querySelector(".mp-status b").textContent),"Liste ve ekran aynı düzeyi söyler "+listed);

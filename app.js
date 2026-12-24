@@ -1359,14 +1359,27 @@ window.readinessBadges = (bio, scores) => {
   return res;
 };
 
-// Son 7 gecenin uyku borcu ve en geç yatış önerisi (uyku kartı ve Bugünün planı aynı hesabı kullanır).
+// Son 7 gecenin uyku borcu ve en geç yatış saati (Uyku ekranı ve Bugünün planı aynı hesabı kullanır).
+// v567 — Yatış, her zamanki kalkıştan geriye sayılır: hedef uyku, gecelik ortalama eksik (en çok 45 dk) ve gece uyanık kalınan süre
+// çıkarılır, 5 dakikaya aşağı yuvarlanır. Kalkış saati üçten az gecede biliniyorsa saat önerilmez. Kayıtsız günler eski gecelerle doldurulmaz.
 function sleepPlan(rows) {
-  const recentSleep = rows.slice(0, 7).filter((d) => Number(d.sleep_seconds || 0) > 0);
+  const since = rows[0] && shiftIsoDate(rows[0].log_date, -7);
+  const recentSleep = rows.slice(0, 7).filter((d) => d.log_date > since && Number(d.sleep_seconds || 0) > 0);
   if (!recentSleep.length) return null;
   const targetH = getUserGoals().sleepH;
   const sumH = recentSleep.reduce((s, d) => s + Number(d.sleep_seconds) / 3600, 0);
   const debtH = Math.max(0, targetH * recentSleep.length - sumH);
-  return { targetH, avgH: sumH / recentSleep.length, debtH, bedtime: debtH >= 4 ? "22:15" : debtH >= 2 ? "22:45" : "23:15" };
+  const nights = recentSleep.length, nightMin = Math.round((targetH * 60 + Math.min(45, (debtH * 60) / nights)) / 5) * 5;
+  const middle = (list) => list.sort((a, b) => a - b)[(list.length - 1) >> 1] ?? 0; // ortanca: tek geç gece saati kaydırmaz
+  const wakes = recentSleep.map((d) => sleepClockMinutes(d.raw_payload?.telemetry_extra?.sleep_insights?.sleep_end_gmt)).filter((v) => v != null);
+  const awake = middle(recentSleep.filter((d) => d.awake_seconds != null).map((d) => d.awake_seconds / 60));
+  const clock = (min) => {
+    if (wakes.length < 3) return null;
+    const m = Math.floor(min / 5) * 5;
+    return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  };
+  const wake = middle(wakes);
+  return { targetH, avgH: sumH / nights, debtH, nights, nightMin, wake: clock(wake), bedtime: clock(wake - nightMin - awake) };
 }
 
 function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", rows = state.biometrics) {
@@ -1377,11 +1390,11 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
     box.innerHTML = `<span class="card-sub">Uyku borcu hesabı için veri bekleniyor.</span>`;
     return;
   }
-  const { targetH, avgH, debtH: netDebtH, bedtime } = plan;
+  const { targetH, avgH, debtH: netDebtH } = plan;
   const statusClr = netDebtH >= 4 ? "#f59e0b" : netDebtH >= 2 ? "#38bdf8" : "#34c78a";
   if (variant === "lab") {
-    box.innerHTML = `<div><span>Haftalık uyku borcu</span><b class="mono" style="color:${netDebtH >= 2 ? "var(--accent)" : "var(--text)"}">${sleepDurShort(netDebtH*3600)}</b></div>
-      <div><span>En geç yatış önerisi</span><b class="mono">${bedtime}</b></div>`;
+    // Bugün açıkken uyku borcu "Bu gece" kartında yazar, burada yinelenmez.
+    box.innerHTML = plan.bedtime && netDebtH >= 0.5 && rows[0].log_date === getIstanbulTodayIso() ? "" : `<div><span>Haftalık uyku borcu</span><b class="mono" style="color:${netDebtH >= 2 ? "var(--accent)" : "var(--text)"}">${sleepDurShort(netDebtH*3600)}</b></div>`;
     return;
   }
   box.innerHTML = `
@@ -1390,7 +1403,7 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
       <strong>Uyku Borcu:</strong> <span class="mono" style="color:${statusClr};">${sleepDurShort(netDebtH * 3600)}</span>
       <span class="card-sub">(Hedef ${String(targetH).replace(".", ",")} sa/gece)</span>
     </div>
-    <span class="badge ${netDebtH >= 4 ? "badge-warn" : "badge-ok"} mono">🌙 En Geç Yatış: ${bedtime}</span>
+    ${plan.bedtime ? `<span class="badge ${netDebtH >= 4 ? "badge-warn" : "badge-ok"} mono">🌙 En Geç Yatış: ${plan.bedtime}</span>` : ""}
   `;
 }
 
@@ -2869,7 +2882,7 @@ function clearMeasureDetails() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = html;
   };
-  for (const id of ["measure-date", "measure-value", "measure-side", "measure-status", "measure-day",
+  for (const id of ["measure-date", "measure-value", "measure-side", "measure-status", "measure-say", "measure-day", "measure-today",
     "lab-sleep-detail", "lab-sleep-debt-box", "lab-hrv-corridor", "lab-hr-kpis",
     "stress-max-label", "stress-breakdown-bar", "stress-breakdown-legend", "lab-resp-kpis", "lab-move-kpis",
     "lab-vo2-read", "lab-vo2-scale", "lab-vo2-kpis", "lab-endurance-read", "lab-endurance-scale", "lab-endurance-kpis", "lab-endurance-contributors",
@@ -4385,10 +4398,10 @@ function renderLabStressSlide(latest) {
 // v559 — VO₂ Maks, Dayanıklılık Puanı ve Sağlık Yaşı: son kaydın değeri, ölçeğindeki yeri (place, 0–1) ve 30 günün çizgisi.
 // Saat bu değerleri her gün yenilemez: gün seçimi yoktur, ölçümsüz günler çizgide köprülenir. least grafiğin en az payıdır.
 function renderLabRead(name, rec, read, { unit, digits, least, side, status, place }) {
-  const box = document.getElementById(`lab-${name}-read`), canvas = box.parentNode.querySelector("canvas"), rows = document.getElementById("measure-rows"), v = read(rec);
+  const box = document.getElementById(`lab-${name}-read`), canvas = box.parentNode.querySelector("canvas"), source = document.getElementById("measure-source"), v = read(rec);
   canvas.closest(".mp-card").hidden = v == null;
-  rows.hidden = v == null || !VitalArcPlan.can("biometrics_lab");
-  rows.innerHTML = `<div><span>Kaynak</span><b>${escapeHtml(VitalArcFresh.measureSource(name, rec))}</b></div>`;
+  source.hidden = v == null || !VitalArcPlan.can("biometrics_lab");
+  source.textContent = "Kaynak: " + VitalArcFresh.measureSource(name, rec);
   if (v == null) {
     box.innerHTML = '<p class="mp-card">Ölçüm bulunamadı.</p>';
     return;

@@ -427,7 +427,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             night("2024-12-25",null,null,6)
           ];
           VitalArcHealthDetail.open("sleep","2025-01-04");
-          q('[data-measure-row="rhythm"]').click();
+          q('[data-measure-row="why"]').click();
+          q('#fh-detail [data-fh="tab:1"]').click();
           fits("ritim",q("#fh-detail"));
           const rhythm = q("#fh-detail").innerText;
           for (const value of ["7 sa 30 dk","00:00","07:30","Hafta sonu · 1 gece","Hafta içi · 1 gece"])
@@ -1374,7 +1375,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
             show("14:00");
             check(!note(), "v531 gündüz uyku satırı yok");
             show("20:00");
-            check(note()?.textContent === "Bu gece en geç 22:45'te yat · uyku borcun 3 sa", "v531 akşam uyku satırı");
+            check(note()?.textContent === "Bu gece en geç yatış 22:45 · uyku borcun 3 sa", "v531 akşam uyku satırı");
             check(!note().closest(".ts-step") && !note().querySelector("button"), "v531 uyku tiklenmez");
             show("20:00", false);
             check(!note().offsetHeight, "v531 kapalı kartta uyku satırı yer kaplamaz");

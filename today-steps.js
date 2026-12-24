@@ -207,7 +207,7 @@
       const gap = S.targetH - S.lastH;
       return `Dün gece ${S.fmt(S.lastH)} uyudun · ${gap > 1 / 120 ? `hedefine ${S.fmt(gap)} kaldı` : "hedefin tamam"}`;
     }
-    if (hour >= 18 && S.bedtime) return `Bu gece en geç ${S.bedtime}'te yat${S.debtH >= 0.5 ? ` · uyku borcun ${S.fmt(S.debtH)}` : ""}`;
+    if (hour >= 18 && S.bedtime) return `Bu gece en geç yatış ${S.bedtime}${S.debtH >= 0.5 ? ` · uyku borcun ${S.fmt(S.debtH)}` : ""}`;
     return "";
   }
 

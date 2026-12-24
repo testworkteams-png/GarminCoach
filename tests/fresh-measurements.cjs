@@ -116,10 +116,11 @@ module.exports = async function (page) {
           check(q("#measure-chart").offsetWidth && q("#measure-chart .mp-grid b"),plan+" ilk ekranda grafik "+key);
           sheet.close();
         }
-        // Uyku bulguları ve ritmi ayrı pencerededir; geri önce uykuya, sonra Bugün'e döner.
-        for (const [id,tab] of [["findings","Bulgular"],["rhythm","Ritim"]]) {
+        // Uykuyu etkileyenler ayrı pencerededir, ritim onun ikinci sekmesidir; geri önce uykuya, sonra Bugün'e döner.
+        for (const [part,tab] of ["Bulgular","Ritim"].entries()) {
           openMeasureDetail("sleep",shiftIsoDate(today,-1));
-          q(`[data-measure-row="${id}"]`).click();
+          q('[data-measure-row="why"]').click();
+          q(`#fh-detail [data-fh="tab:${part}"]`).click();
           check(q("#fh-detail").open && q("#fh-title").textContent==="Uyku" && q('#fh-detail .fh-tabs [aria-pressed="true"]').textContent===tab && q("#fh-detail [data-field=date]").value===shiftIsoDate(today,-1),plan+" uyku "+tab);
           events.backButton();
           check(!q("#fh-detail").open && sheet.open && q("#measure-date").textContent.startsWith("Önceki gece"),plan+" uykuya dönüş "+tab);
@@ -259,7 +260,7 @@ module.exports = async function (page) {
         sheet.close();
       }
       // Günlük grafiği olmayan ölçümler kendi ölçeğindeki yeri gösterir; önceki ölçümün çizimi kalmaz.
-      const level = name=>q(`#lab-${name}-read .mp-scene`), source = q("#measure-rows"), rows = state.biometrics;
+      const level = name=>q(`#lab-${name}-read .mp-scene`), source = q("#measure-source"), rows = state.biometrics;
       // Kayıt gelmeden açılış ve çıkış ekranları boşaltır; kayıt gelince üç ekran da eksiksiz çizilir.
       state.biometrics = [];
       renderDashboard();
@@ -281,7 +282,7 @@ module.exports = async function (page) {
       openMeasureDetail("fitness_age");
       check(Math.abs(shape(level("fitage")).mean-(140-122*.75))<3,"Sağlık Yaşı gerçek yaştan genç");
       openMeasureDetail("hrv");
-      check(["period","read","scene","chart","rows"].every(id=>q("#measure-"+id).offsetHeight) && source.querySelector("[data-measure-row]"),"Sağlık Yaşı'ndan sonra HRV eksiksiz");
+      check(["period","read","scene","chart","rows"].every(id=>q("#measure-"+id).offsetHeight) && q("#measure-rows [data-measure-row]") && source.offsetHeight,"Sağlık Yaşı'ndan sonra HRV eksiksiz");
       VitalArcPlan.initForUser({plan_tier:"free"},{userId:"free"});
       openMeasureDetail("vo2");
       check(q("#measure-content .plan-lock-overlay").offsetHeight && !q("#lab-vo2-read").offsetHeight && !scene.offsetHeight && !source.offsetHeight,"Kilitli ekranda değer, çizim ve kaynak yok");
@@ -311,6 +312,113 @@ module.exports = async function (page) {
     } finally {
       state.biometrics = previous;
       state.settings = settings;
+      VitalArcPlan.resetSession();
+    }
+  });
+  // v567 — Ölçümün altı: ortalamadan fark, bugün ne yapmalı, ne etkiliyor ve kaynak. Yatış saati her zamanki kalkıştan geriye sayılır.
+  await page.evaluate(()=>{
+    const q = s=>document.querySelector(s), check = (ok,msg)=>{ if (!ok) throw Error("v567 "+msg); };
+    const {biometrics,settings,activities} = state, today = getIstanbulTodayIso(), yesterday = shiftIsoDate(today,-1), sheet = q("#measure-detail");
+    const text = id=>{ const el = q("#measure-"+id); return el.offsetHeight ? el.innerText.replace(/\s+/g," ").trim() : ""; };
+    const screen = (key,date)=>{ if (sheet.open) sheet.close(); openMeasureDetail(key,date); };
+    const nights = (n,set=()=>({}))=>Array.from({length:n},(_,i)=>{
+      const log_date = shiftIsoDate(today,-i), {hours=8,wake="07:00",awake=20,...rest} = set(i), end = wake && Date.parse(log_date+"T"+wake+":00+03:00");
+      return {log_date,sleep_seconds:hours*3600,awake_seconds:awake==null ? null : awake*60,...rest,raw_payload:{telemetry_extra:{
+        bb_current:55,bb_series:i ? undefined : [{time:"08:00",bb:80},{time:"16:00",bb:55}],floors:{ascended:4,goal:10},sleep_insights:end ? {sleep_start_gmt:end-hours*3600000-(awake || 0)*60000,sleep_end_gmt:end} : {}}}};
+    });
+    const bed = set=>{ const plan = sleepPlan(nights(7,set)); return [plan.bedtime,plan.wake,plan.nightMin].join(); };
+    try {
+      VitalArcPlan.initForUser({plan_tier:"pro"},state.auth);
+      state.settings = {...settings,goals:{sleep_target_hours:8}};
+      for (const [name,set,want] of [
+        ["borçsuz hafta",()=>({}),"22:40,07:00,480"],
+        ["tek geç kalkış saati kaydırmaz",i=>i===2 ? {wake:"11:30"} : {},"22:40,07:00,480"],
+        ["gecelik eksik eklenir",()=>({hours:7.5}),"22:10,07:00,510"],
+        ["eksik en çok 45 dk",()=>({hours:6}),"21:55,07:00,525"],
+        ["uyanıklık bilinmiyor",()=>({awake:null}),"23:00,07:00,480"],
+        ["5 dakikaya aşağı yuvarlanır",()=>({wake:"07:03",awake:12}),"22:50,07:00,480"],
+        ["gece çalışan",()=>({wake:"13:00"}),"04:40,13:00,480"],
+        ["üçten az kalkış saatinde öneri yok",i=>({wake:i<2 && "07:00"}),",,480"]
+      ]) check(bed(set)===want,name+" "+bed(set));
+
+      // Her üçüncü gece kısa ve geç; o sabahın HRV'si düşük, nabzı yüksek.
+      state.activities = [];
+      state.biometrics = nights(60,i=>({hours:i%3 ? 8 : 6,rhr:i%3 ? 55 : 60,min_hr:50,max_hr:120,hrv_nightly_avg:i%3 ? 56 : 44,stress_avg:30,
+        deep_sleep_seconds:i%3 ? 5760 : 3024,body_battery_max:80,spo2_avg:96,sleep_respiration_avg:14,steps:4000,vo2_max:44}));
+      screen("sleep");
+      check(text("say")==="Ortalamandan 1 sa 9 dk kısa uyudun.","uyku cümlesi "+text("say"));
+      check(text("today")==="Bu gece En geç yatış 21:55 Son 7 gecede 6 sa uyku borcun birikti. Genelde 07:00 gibi kalkıyorsun, böylece 8 sa 45 dk uyursun.","bu gece "+text("today"));
+      check(!q("#lab-sleep-debt-box").textContent.includes("uyku borcu"),"uyku borcu iki kez yazmaz");
+      screen("sleep",yesterday);
+      check(!text("today") && q("#lab-sleep-debt-box").textContent.includes("Haftalık uyku borcu"),"geçmiş gecede yatış önerisi yok, borç satırı var");
+
+      // Kayıtsız günler haftalar öncesinin geceleriyle doldurulmaz; kart ve borç satırı aynı geceleri sayar.
+      const full = state.biometrics;
+      state.biometrics = full.filter((r,i)=>i<3 || i>=20);
+      screen("sleep");
+      check(text("today").includes("Son 3 gecede 2 sa uyku borcun birikti.") && !q("#lab-sleep-debt-box").textContent.includes("uyku borcu"),"kayıtsız günler "+text("today"));
+      check(sleepPlan([])===null,"kayıtsız hesap");
+      state.biometrics = full;
+
+      const plan = VitalArcTodaySteps.goal();
+      for (const key of ["hrv","hr","bb"]) {
+        screen(key);
+        check(plan.title && text("today").startsWith("Bugün "+plan.title),key+" önerisi Bugünün planı ile aynı "+text("today"));
+        screen(key,yesterday);
+        check(!text("today"),key+" geçmiş günde öneri yok");
+      }
+      for (const key of ["sleep","hrv","hr","hr_live","bb","stress","resp_spo2","resp","today_live","floors"]) {
+        screen(key);
+        const pair = sheet.querySelectorAll('[data-measure-row="pair"]');
+        check(pair.length===1 && pair[0].offsetWidth && pair[0].closest(".mp-head") && text("source").startsWith("Kaynak: "),key+" karşılaştırma ve kaynak");
+        check(Boolean(q("#measure-more").offsetHeight)===!["hr_live","floors"].includes(key),key+" diğer seçenekler");
+        check(Boolean(text("rows"))===["sleep","hrv","hr"].includes(key),key+" ne etkiliyor satırı");
+        if (["hr_live","stress","resp_spo2","resp","floors"].includes(key)) check(!text("today"),key+" kuralı olmayan ölçümde öneri yok");
+        check(!sheet.innerHTML.includes("NaN") && sheet.scrollWidth<=sheet.clientWidth,key+" yerleşimi");
+      }
+      screen("bb",yesterday);
+      check(!text("chart") && !q('#measure-content [data-measure-row="pair"]'),"grafiksiz günde boşta karşılaştırma düğmesi yok");
+      q('#measure-period [data-period="7"]').click();
+      check(q('#measure-chart [data-measure-row="pair"]').offsetWidth,"7 günde karşılaştırma döner");
+      screen("hrv");
+      screen("vo2");
+      check(!text("today") && !text("rows") && !q("#measure-more").offsetHeight && text("source").startsWith("Kaynak: "),"HRV önerisi VO₂ ekranına taşınmaz");
+
+      screen("sleep");
+      q('[data-measure-row="pair"]').click();
+      check(text("pair") && q("#measure-pair [data-measure-row]").textContent==="Kapat","karşılaştırma ikinci kartın başlığından kapanır");
+      q('[data-measure-row="pair"]').click();
+      check(!text("pair") && q("#measure-chart [data-measure-row]").textContent==="Karşılaştır ›","karşılaştırma kapanınca düğme grafiğe döner");
+      q("#measure-more summary").click();
+      check(q("#measure-more").open,"diğer seçenekler açılır");
+      q("#measure-value").click();
+      check(!q("#measure-more").open,"dışına dokununca kapanır");
+
+      const why = key=>{
+        screen(key);
+        q('[data-measure-row="why"]').click();
+        const shown = q("#fh-detail").innerText.replace(/\s+/g," ");
+        q("#fh-detail").close();
+        return shown;
+      };
+      let shown = why("hrv");
+      check(shown.includes("HRV’mi ne etkiliyor?") && shown.includes("44 ms") && shown.includes("56 ms") && shown.includes("Antrenmanın etkisini görmek için kayıtların henüz yetmiyor."),"HRV'yi etkileyenler "+shown);
+      check(!/yatmayı dene|hafif tempo|erken yat/.test(shown),"pencere ikinci bir öneri yazmaz "+shown);
+      check(why("hr").includes("60 bpm") && why("sleep").includes("derin uyku oranın ortalama 6 puan daha düşük"),"nabzı ve uykuyu etkileyenler "+why("sleep"));
+      // Antrenman ertesi HRV daha iyi: kayıt yeter, olumsuz etki yok.
+      state.activities = Array.from({length:12},(_,i)=>({activity_type:"walking",duration_seconds:1800,start_time_local:shiftIsoDate(today,-3*i-2)+"T18:00:00"}));
+      shown = why("hrv");
+      check(shown.includes("Antrenmanın olumsuz bir etkisi görünmüyor."),"olumsuz etkisi olmayan antrenman "+shown);
+
+      VitalArcPlan.initForUser({plan_tier:"free"},{userId:"free"});
+      screen("hrv");
+      check(!text("rows") && text("today"),"Temel üyede etki satırı yok, günün önerisi var");
+      screen("sleep");
+      check(text("rows").startsWith("Uykumu ne etkiliyor? Adım ve uyku ritmin") && text("today").startsWith("Bu gece"),"Temel üyede uyku satırları "+text("rows"));
+      check(!why("sleep").includes("yattığın gecelerde"),"Temel üyede yatış saatinin etkisi yazmaz");
+    } finally {
+      if (sheet.open) sheet.close();
+      Object.assign(state,{biometrics,settings,activities});
       VitalArcPlan.resetSession();
     }
   });
@@ -409,6 +517,8 @@ module.exports = async function (page) {
     const from = sb.from;
     try {
       sb.from = () => ({update:() => ({eq:async () => ({error:null})})});
+      sheet.querySelector("#measure-more summary").click();
+      check(sheet.querySelector('[data-measure-row="pin"]').offsetWidth,"İlk sıraya taşı seçeneği");
       sheet.querySelector('[data-measure-row="pin"]').click();
       check(!sheet.open,"İlk sıraya taşıyınca Bugün'e dönüş");
       await new Promise(resolve => setTimeout(resolve,0));

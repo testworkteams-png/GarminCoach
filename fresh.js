@@ -575,6 +575,15 @@ window.VitalArcFresh = (() => {
     return k==="sleep" ? goals.sleepH*3600 : k==="today_live" ? goals.stepsBase
       : k==="floors" ? extras(rows.filter(Boolean).pop()).floors?.goal || 10 : undefined;
   }
+  // v567 — "Ne etkiliyor" satırı: açtığı pencere, başlığı ve gerçekten karşılaştırılan etkenler.
+  const reasons = {
+    sleep:["rhythm","Uykumu ne etkiliyor?","Adım, yatış saati ve uyku ritmin"],
+    hrv:["why_hrv","HRV’mi ne etkiliyor?","Uyku, yatış saati ve antrenmanın etkisi"],
+    hr:["why_hr","Nabzımı ne etkiliyor?","Uyku ve antrenmanın etkisi"]
+  };
+  const pairButton = document.createElement("button");
+  Object.assign(pairButton,{type:"button",className:"mp-compare"});
+  pairButton.dataset.measureRow = "pair";
   const dayGoal = (k,r,date) => k==="floors" ? extras(r).floors?.goal || 10 : getUserGoals()[date===getIstanbulTodayIso() ? "steps" : "stepsBase"];
   function measureScale(k,all) {
     const list = all.filter(Number.isFinite), min = Math.min(...list), max = Math.max(...list);
@@ -687,23 +696,40 @@ window.VitalArcFresh = (() => {
     return list.length ? `<div class="mp-card"><div class="mp-head"><h3>Aktif enerji</h3></div><div class="mp-rows">${list.map(([name,value,note])=>
       `<div><span>${escapeHtml(name)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span><b>${escapeHtml(value)}</b></div>`).join("")}</div></div>` : "";
   }
-  // Gün görünümü: önceki günlerle tek cümlelik karşılaştırma ve o günün ayrıntısı.
-  function dayContent(k,r,mean) {
-    const box = document.createDocumentFragment(), {v} = readMeasure(k,r);
+  // Değerin altındaki tek cümle: dönem ortalamasından farkı.
+  function saySentence(k,v,mean) {
+    if (!Number.isFinite(v) || mean.count<3) return "";
+    const sleep = k==="sleep", diff = (sleep ? Math.round(v/60)*60 : Math.round(v))-mean.v;
+    const size = whole(k==="stress" ? Math.abs(diff)+" puan" : measureText(k,Math.abs(diff)));
+    return Math.abs(diff)<({sleep:600,stress:4}[k] || 2) ? (sleep ? "Ortalaman kadar uyudun." : "Ortalamana çok yakın.")
+      : `Ortalamandan ${size} ${sleep ? (diff>0 ? "uzun" : "kısa")+" uyudun" : diff>0 ? "yüksek" : "düşük"}.`;
+  }
+  // Bugün ne yapmalı: Uyku'da yatış saati, Adım'da yürüyüş saati, HRV, nabız ve Vital Enerji'de Bugünün planı. Kuralı olmayan ölçümde çıkmaz.
+  function todayHtml(k,r,date) {
+    if (date!==getIstanbulTodayIso() || !["sleep","hrv","hr","bb","today_live"].includes(k)) return "";
+    const box = (head,title,note) => `<section class="mp-card mp-next"><h3>${head}</h3><p>${escapeHtml(title)}</p><small>${escapeHtml(note)}</small></section>`;
+    if (k==="sleep") {
+      const plan = sleepPlan(state.biometrics || []);
+      return plan?.bedtime ? box("Bu gece","En geç yatış "+plan.bedtime,(plan.debtH>=.5 ? `Son ${plan.nights} gecede ${whole(sleepDurShort(plan.debtH*3600))} uyku borcun birikti. ` : "")+
+        `Genelde ${plan.wake} gibi kalkıyorsun, böylece ${whole(sleepDurShort(plan.nightMin*60))} uyursun.`) : "";
+    }
+    const plan = VitalArcTodaySteps.goal();
+    if (!plan) return "";
+    if (k==="today_live" && plan.goal) {
+      const best = getTodayStepsData().bestWalk, left = dayGoal(k,r,date)-readMeasure(k,r).v;
+      return left>0 && best?.day===date && parseInt(best.hour,10)>=getIstanbulHour() ? box("Bugün","Yürüyüşe en uygun saat "+best.hour,"Hedefine "+measureText(k,left)+" kaldı.") : "";
+    }
+    return box("Bugün",plan.title,plan.done && plan.goal ? `Bugünkü hedefin tamam, ${plan.min} dk hareket ettin.` : plan.why);
+  }
+  // Gün görünümü: o günün ayrıntısı.
+  function dayContent(k,r) {
+    const box = document.createDocumentFragment();
     const add = html => box.append(document.createRange().createContextualFragment(html));
     if (k==="sleep") {
       const parts = [r.deep_sleep_seconds,r.light_sleep_seconds,r.rem_sleep_seconds,r.awake_seconds].map(n=>Number(n || 0));
       const total = parts.reduce((a,b)=>a+b);
-      add(`<section class="mp-card"><div class="mp-head"><h3>Evreler</h3><span>${total ? "Yatakta "+sleepDurShort(total) : ""}</span></div>${total ? sleepBandHtml(...parts) : ""}</section>`);
+      add(`<section class="mp-card"><div class="mp-head"><h3>Evreler</h3><span>${total ? "Yatakta "+sleepDurShort(total) : ""}</span></div>${total ? sleepBandHtml(...parts)+`<p class="mp-note">Derin ve REM payı %${sleepRestorativePct(r)}</p>` : ""}</section>`);
       box.lastElementChild.append(nightTimeline(r));
-    }
-    if (mean.count>=3 && !["hr_live","bb"].includes(k)) {
-      const unit = k==="sleep" ? 60 : 1, diff = Math.round(v/unit)*unit-mean.v, word = k==="sleep" ? ["uzun","kısa"] : ["yüksek","düşük"];
-      const own = whole(k==="stress" ? arNum(mean.v) : measureText(k,mean.v));
-      const size = whole(k==="stress" ? Math.abs(diff)+" puan" : measureText(k,Math.abs(diff))), who = measures[k].night ? "7 gecelik" : "7 günlük";
-      const near = Math.abs(diff)<({sleep:600,stress:4}[k] || 2), restful = k==="sleep" ? sleepRestorativePct(r) : null;
-      add(`<section class="mp-card mp-say"><p>${near ? `${who} ortalamana çok yakın: ${own}.` : `${who} ortalamandan ${size} ${word[diff>0 ? 0 : 1]}. Ortalaman ${own}.`}</p>${
-        restful==null ? "" : `<small>Derin ve REM payı %${restful}.</small>`}</section>`);
     }
     if (k==="bb") add(`<section class="mp-card">${renderBbBreakdown(r)}</section>`);
     if (k==="hr_live" && !measureSeries(k,r).length) add('<p class="mp-card">Bu gün için saatli ölçüm yok.</p>');
@@ -993,8 +1019,9 @@ window.VitalArcFresh = (() => {
     const d = sheet.dataset, known = Object.hasOwn(measures,key), rows = state.biometrics || [], week = days(rows), seen = k => week.some(r=>Number.isFinite(graphValue(k,r)));
     // Son bir haftada oksijen yok, solunum varsa solunum açılır.
     if (key==="resp_spo2" && !seen(key) && seen("resp")) key = "resp";
-    for (const id of ["period","read","chart","pair","perm","rows"]) part(id).hidden = !known;
-    part("scene").hidden = true;
+    for (const id of ["period","read","chart","pair","perm","today","rows","source"]) part(id).hidden = !known;
+    part("scene").hidden = part("more").hidden = true;
+    part("more").open = false;
     Object.assign(d,{key,period:"",date:"",end:"",pair:""});
     if (!known) return;
     const m = measures[key], today = getIstanbulTodayIso();
@@ -1006,9 +1033,10 @@ window.VitalArcFresh = (() => {
     Object.assign(d,{period:day ? "day" : "7",date,end:date>shiftIsoDate(today,-7) ? today : date});
     part("perm").dataset.hcPerm = m.perm || "";
     window.VitalArcHcDiag?.renderPermHosts?.(part("content"));
-    const link = (id,text,mark="›") => `<button type="button" data-measure-row="${id}"><span>${text}</span><i aria-hidden="true">${mark}</i></button>`;
-    part("rows").innerHTML = (key==="sleep" ? link("findings","Uyku bulguları")+link("rhythm","Uyku ritmi") : "")+link("pair","")+
-      (["hr_live","floors"].includes(key) ? "" : link("pin","Bugün’de ilk sıraya taşı","↑"))+"<div><span>Kaynak</span><b></b></div>";
+    part("more").hidden = ["hr_live","floors"].includes(key);
+    // Yatış saatinin etkisi Plus'ta hesaplanır; Temel üyenin uyku satırı onu anmaz.
+    const plus = VitalArcPlan.can("biometrics_lab"), [,title,note] = plus || key==="sleep" ? reasons[key] || [] : [];
+    part("rows").innerHTML = title ? `<div class="mp-card mp-rows"><button type="button" data-measure-row="why"><span>${title}<small>${plus ? note : "Adım ve uyku ritmin"}</small></span><i aria-hidden="true">›</i></button></div>` : "";
   }
 
   function drawMeasure() {
@@ -1032,9 +1060,7 @@ window.VitalArcFresh = (() => {
     });
 
     const other = [m.pair,"hr","sleep","hrv","today_live"].find(p=>p!==k && rows.some(r=>Number.isFinite(readMeasure(p,r).v)));
-    const pair = part("pair"), pairRow = part("rows").querySelector('[data-measure-row="pair"]'), paired = Boolean(d.pair && other && !day);
-    pairRow.hidden = locked || !other;
-    pairRow.firstElementChild.textContent = paired ? "Karşılaştırmayı kapat" : "Başka ölçümle karşılaştır";
+    const pair = part("pair"), paired = Boolean(d.pair && other && !day);
     pair.hidden = !paired;
     // Karşılaştırmada iki grafik bir arada görünsün diye çizim kapanır. Ölçümsüz günde yeri boş kalır, grafik parmağın altında oynamaz.
     part("scene").hidden = paired || !rows.some(r=>Number.isFinite(readMeasure(k,r).v));
@@ -1069,14 +1095,23 @@ window.VitalArcFresh = (() => {
       side.title = label==="Tahmini puan" ? "Saatin kendi uyku puanı Health Connect'e yazılmıyor; bu puan süre, evre ve uyanıklıktan hesaplanan bir tahmindir." : "";
       const [word,note] = measureStatus(k,r,v,band,date,day);
       part("status").innerHTML = [word && "<b>"+word+"</b>",note].filter(Boolean).join(" · ");
+      part("say").hidden = !m.day || ["hr_live","bb"].includes(k);
+      part("say").textContent = part("say").hidden ? "" : saySentence(k,v,mean);
       part("scene").innerHTML = dayScene(k,r,date,band);
       const first = state.biometrics?.at(-1)?.log_date;
       Object.assign(part("pick"),{min:first || "",max:today,value:date});
       sheet.querySelectorAll("[data-measure-step]").forEach(b=>{ b.disabled = b.dataset.measureStep==="1" ? date>=today : !(date>first); });
       part("day").innerHTML = day || locked ? "" : statsHtml(periodFacts(k,rows,dates,date))+(m.day ? "" : dayFacts(k,r))+(k==="today_live" ? energyHtml(r,date) : "");
-      if (day && Number.isFinite(v)) part("day").append(dayContent(k,r,mean));
-      part("rows").querySelector("b").textContent = measureSource(k,r);
+      if (day && Number.isFinite(v)) part("day").append(dayContent(k,r));
+      part("today").innerHTML = locked ? "" : todayHtml(k,r,date);
+      part("source").textContent = "Kaynak: "+measureSource(k,r);
       renderMeasureLab(date);
+      // Karşılaştırma düğmesi grafiğin başlığında, grafik yoksa günün ilk kartında, açıkken ikinci grafiğin başlığında durur.
+      const place = (paired ? pair : card.hidden ? part("day") : card).querySelector(".mp-head");
+      pairButton.textContent = paired ? "Kapat" : "Karşılaştır ›";
+      pairButton.setAttribute("aria-label",paired ? "Karşılaştırmayı kapat" : "Başka ölçümle karşılaştır");
+      if (!place || !other || locked) pairButton.remove();
+      else if (pairButton.parentNode!==place) place.insertBefore(pairButton,place.querySelector(".va-wide-btn"));
     };
     const pick = i => { d.date = dates[i]; updates.forEach(update=>update(i)); show(dates[i]); };
     for (const box of [card,pair]) box.querySelector("input").oninput = ev => pick(ev.target.valueAsNumber);
@@ -1098,9 +1133,10 @@ window.VitalArcFresh = (() => {
   });
   sheet.addEventListener("click",ev=>{
     const button = ev.target.closest("button"), d = sheet.dataset;
+    if (!ev.target.closest("#measure-more")) part("more").open = false;
     if (!button) return;
     const {period,measureStep:step,measureRow:row} = button.dataset;
-    if (row==="findings" || row==="rhythm") return VitalArcHealthDetail.open("rhythm",d.date,row==="rhythm" ? 1 : 0);
+    if (row==="why") return VitalArcHealthDetail.open(reasons[d.key][0],d.date);
     if (row==="pin") {
       sheet.close();
       return VitalArcHomeLayout.pinVital(d.key==="resp" ? "resp_spo2" : d.key);
@@ -1112,6 +1148,7 @@ window.VitalArcFresh = (() => {
     else if (step) d.date = shiftIsoDate(d.date,Number(step));
     else return;
     redraw();
+    if (row==="pair") pairButton.focus({preventScroll:true});
     if (row==="pair" && d.pair) sheet.scrollTo({top:0});
   });
 

@@ -176,6 +176,9 @@ html[data-ufuk] #fh-detail .fh-trend { color: var(--sea-blue); }
 html[data-ufuk] #fh-detail .fh-row { gap: 4px 12px; }
 html[data-ufuk] #fh-detail .fh-row strong { margin-left: auto; text-align: right; }
 html[data-ufuk] #fh-detail .fh-week-strip button { min-height: 48px; }
+html[data-ufuk] #fh-detail .fh-effect > p { margin: 0 0 8px; color: var(--sea-ink); }
+html[data-ufuk] #fh-detail .fh-effect > p:last-child { margin: 0; }
+#fh-detail header button { flex: none; }
 html[data-ufuk] :is(#tab-body,#tab-bp,#tab-health,#ecg-sheet-card) :is(.bps-hero,.ecg-result,.lab-ai-box,.body-main-card,.cy-hero) {
   background: var(--sea-card); border-radius: var(--ufuk-radius); border-color: var(--sea-line); box-shadow: none;
 }
@@ -636,7 +639,25 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 .mp-stats :is(span,small) { display: block; font-size: .75rem; line-height: 17px; color: var(--sea-muted); }
 .mp-stats b { display: block; font: 600 clamp(.875rem,4.4vw,1.0625rem)/24px var(--font-display); }
 .mp-say p { margin: 0; font: 500 .9375rem/22px var(--font-display); }
-.mp-say small { font-size: .8125rem; line-height: 19px; color: var(--sea-muted); }
+/* v567 — Ölçümün altı: tek cümle, bugün ne yapmalı, ne etkiliyor ve kaynak */
+.mp-read .mp-say { min-height: 20px; color: var(--sea-ink); }
+.mp-card:empty { display: none; }
+.mp-next h3 { margin: 0; font: 600 .875rem/20px var(--font-display); color: var(--sea-accent); }
+.mp-next p { margin: 2px 0; font: 600 1.0625rem/24px var(--font-display); }
+.mp-next small { display: block; font-size: .8125rem; line-height: 1.45; color: var(--sea-muted); text-wrap: pretty; }
+.mp-source { order: 2; margin: 14px 20px 0; font-size: .8125rem; line-height: 1.4; color: var(--sea-muted); }
+.mp-compare { position: relative; flex: none; margin-left: auto; padding: 0; border: 0; background: none; color: var(--sea-accent); font: 500 .875rem/22px var(--font-display); white-space: nowrap; }
+.mp-compare::after { content: ""; position: absolute; inset: -11px -8px; }
+.mp-head span:not(:empty) + .mp-compare { margin-left: 4px; }
+.va-wide .mp-compare { display: none; }
+html[data-ufuk] .mp-compare:focus-visible { outline-offset: 4px; border-radius: 4px; }
+.mp-more { position: relative; justify-self: end; }
+.mp-more > summary { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; list-style: none; color: var(--sea-accent); font-size: .8rem; letter-spacing: .1em; cursor: pointer; }
+.mp-more > summary::-webkit-details-marker { display: none; }
+.mp-more > button {
+  position: absolute; z-index: 5; top: 44px; right: -4px; min-height: 48px; padding: 0 18px; border: 1px solid var(--sea-line); border-radius: 14px;
+  background: var(--sea-card); color: var(--sea-ink); font: 500 .9375rem/1.3 var(--font-display); white-space: nowrap; box-shadow: 0 10px 30px rgb(0 0 0 / .25);
+}
 .mp-rows { padding-block: 2px; }
 .mp-rows > * {
   display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 50px; padding: 8px 0; box-sizing: border-box;
@@ -645,7 +666,7 @@ html[data-family="fresh"][data-ufuk] .mp-period > .ufuk-seg-pill { top: 3px; bot
 .mp-rows > :not([hidden]) ~ * { border-top: 1px solid var(--sea-line); }
 .mp-rows small { display: block; font: 400 .8125rem/1.4 var(--font-display); color: var(--sea-muted); text-wrap: pretty; }
 .mp-rows b { flex: none; max-width: 55%; font-weight: 600; text-align: right; }
-.mp-rows i, #measure-rows b { font-weight: 400; font-style: normal; color: var(--sea-muted); }
+.mp-rows i { font-weight: 400; font-style: normal; color: var(--sea-muted); }
 /* v559 — Paylı satır: alttaki ince çubuk hedefin ya da toplamın ne kadarı olduğunu gösterir. */
 .mp-rows > [style*="--share"] { position: relative; padding-block: 8px 20px; border-top: 0; }
 .mp-rows > [style*="--share"]::before, .mp-rows > [style*="--share"]::after { content: ""; position: absolute; left: 0; bottom: 10px; height: 4px; border-radius: 2px; }
