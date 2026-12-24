@@ -10,6 +10,12 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v563 (24 Aralık, `staging`; betaya gönderilmedi, canlı v542) · Kuvvet bölgesi önerisi Ufuk'ta çalışıyor** — SQL, Edge ve APK gerekmez.
+  - **Sorun:** `state._wkHub` yalnız eski görünümün kolunda yazılıyordu, Ufuk'ta hep boştu (v472 yalnız o kolu sildi). Bu yüzden ne Özet'teki "Sıradaki öneri" ne de Bugünün planı kuvvet bölgesi söylüyordu.
+  - **Düzeltme:** `fresh-sport.js` `recovery()` her istekte yeniden hesaplar, `getTodayStepsData().wk` ve Antrenman aynı sonucu okur. `_wkHub` ve `getWorkoutHubData` kaldırıldı.
+  - **Kural:** Plus ve Pro. Son 28 günde en az 4 kuvvet seansı olana çıkar. Bölgenin kayıtlı bütün kasları 48 saatini doldurmuş olmalı, hazır olanlardan en uzun süredir çalışmayan seçilir. Bölgesi bilinmeyen yeni kuvvet seansında ve hazır bölge yokken öneri çıkmaz. Yürüyüş bacağı yormuş sayılmaz. "Kasların %X toparlandı" cümlesi kalktı, çünkü yüzde yalnız geçen süreydi.
+  - **Bilinen:** o gün sabitlenmiş plan değişmez, öneri ertesi sabah görünür.
+  - **Sınandı:** `tests/fresh-sport.cjs` kuralları, `tests/fresh.cjs` plan cümlesini denetler.
 - **Beta v562 (24 Aralık, `staging` `29c2db1`; canlı v542) · Pencerelerde tarih, tahlil farkı ve alt kenar** — SQL, Edge ve APK gerekmez.
   - **Sorun (v561'in telefon kontrolünde görüldü):** Uyku, Kişisel bulgular, Tahlil ve İlaç pencereleri tarihi yıl-ay-gün olarak yazıyordu. Tahlil › Değişim'de farkın birimi sayıya bitişikti, artışta işaret yoktu. Vücut › Geçmiş'te dönem çubuğu üstündeki düğmeye yapışıktı. Alttan açılan pencerelerde alt sistem çubuğu alt menünün renginde kalıyordu.
   - **Düzeltme:** `fresh-health.js` bu tarihleri `fmtDateDmy` ile yazar, düğmelerin taşıdığı gün ham kalır. Tahlil farkı Vücut'taki `fmtDelta` biçimini kullanır. Çubuğun boşluğu `fresh.css`'te. `theme-engine.js` `COVERING` listesine `#fh-detail`, `#fs-dialog` ve `#fr-list` eklendi.
@@ -1439,6 +1445,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · Yerel v563** — Düzenli kuvvet çalışan Plus ve Pro üyelere Bugünün planı ve Antrenman, en uzun süredir çalışmayan ve iki gündür dinlenen bölgeyi öneriyor.
 - **24 Aralık 2026 · Beta v562** — Uyku, Kişisel bulgular, Tahlil ve İlaç pencerelerinde tarihler gün.ay.yıl olarak yazılıyor; tahlil farkı artı ya da eksi işaretiyle ve birimi ayrı yazılıyor; Vücut › Geçmiş'te dönem çubuğu düğmeye yapışmıyor; pencere açıkken telefonun alt çubuğu pencerenin renginde.
 - **24 Aralık 2026 · Beta v561** — Uyku, İlaç, Vücut ve Tahlil pencereleri hep aynı boyda açılıyor; sekme, dönem ya da kaynak değişince üstteki sekmeler yerinden oynamıyor.
 - **24 Aralık 2026 · Beta v560** — Uyku, İlaç, Vücut ve Tahlil pencerelerinde dönem ya da kaynak seçilince üstteki sekmelerin vurgusu oynamıyor; değişen seçimin vurgusu eski yerinden yenisine kayıyor.

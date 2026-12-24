@@ -220,6 +220,29 @@ module.exports = async page => {
     q(".fs-plan-map button").click();
     check(q(".fs-plan-map.fs-large"),"Ön ve arka");
     state.activities.pop();
+    // v563 · Sıradaki kuvvet bölgesi: yalnız düzenli kuvvet çalışana, 48 saatini dolduran ve en uzun süredir çalışmayan bölge
+    {
+      const keep = [state.activities,state.settings,VitalArcPlan.can], H = 3600000;
+      const lift = (hours,map,more) => ({activity_id:9000+hours,activity_type:"strength_training",start_time_local:new Date(Date.now()-hours*H).toISOString(),duration_seconds:1800,muscle_heatmap:map,...more});
+      const old = [lift(400,{"Göğüs":90,"Ön Kol":80}),lift(450,{"Göğüs":90})];
+      const next = acts => { state.activities = acts; return VitalArcSport.recovery()?.bestRot?.id; };
+      try {
+        state.settings = {...state.settings,strength_plan:null};
+        check(next([{...state.activities[0],start_time_local:new Date(Date.now()-90*H).toISOString()}])===undefined && VitalArcSport.recovery()===null,"Kuvvet kaydı olmayana bölge önerilmez");
+        check(next([lift(60,{"Göğüs":90}),lift(80,{Omuz:90})])===undefined && VitalArcSport.recovery().last.Omuz>0,"Seyrek kuvvette öneri yok, son çalışma var");
+        check(next([lift(60,{"Göğüs":90,"Ön Kol":80}),lift(90,{Omuz:90,"Sırt":88}),lift(100,{Core:86}),lift(500,{Bacak:90})])==="core_legs","En uzun süredir çalışmayan bölge");
+        check(next([lift(20,{Bacak:90}),lift(60,{"Göğüs":90,"Ön Kol":80}),lift(90,{Omuz:90,"Sırt":88}),lift(100,{Core:86})])==="shoulders_back","Bir kası dinlenmeyen bölge önerilmez");
+        check(next([lift(20,{Omuz:90,Core:90,"Ön Kol":90}),lift(60,{"Göğüs":90}),...old])===undefined,"Hazır bölge yoksa öneri yok");
+        check(next([lift(20,{}),lift(60,{"Göğüs":90,"Ön Kol":80}),...old])===undefined && VitalArcSport.recovery().unclear,"Bölgesi bilinmeyen yeni seansta öneri yok");
+        check(next([lift(20,{},{session_comparison:{plan_muscles:["Göğüs","Ön Kol"]}}),lift(90,{Omuz:90}),...old])==="shoulders_back","Planla kaydedilen seans");
+        const step = type => ({activity_id:8000,activity_type:type,start_time_local:new Date(Date.now()-5*H).toISOString(),muscle_heatmap:{Bacak:90}});
+        const legs = [lift(90,{Core:86,Bacak:90}),lift(60,{"Göğüs":90,"Ön Kol":80,Omuz:80}),...old];
+        check(next([step("walking"),...legs])==="core_legs" && next([step("running"),...legs])!=="core_legs","Yürüyüş bacağı yormaz, koşu yorar");
+        check(getTodayStepsData().wk && "bestRot" in getTodayStepsData().wk,"Bugünün planı aynı öneriyi okur");
+        VitalArcPlan.can = ()=>false;
+        check(getTodayStepsData().wk===null,"Üyelik sınırı");
+      } finally { [state.activities,state.settings,VitalArcPlan.can] = keep; }
+    }
     switchWorkoutSubTab("overview");
     const before = {...state};
     applyHydrationRows([{log_date:today,activity_id:10,amount_ml:250},{log_date:today,amount_ml:300}]);

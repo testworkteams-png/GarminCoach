@@ -6490,7 +6490,6 @@ window.renderMiniRouteSvg = function (pts, opts = null) {
   return `<span class="va-mini-route" aria-hidden="true"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline class="va-mr-line" points="${ptStr}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><circle class="va-mr-start" cx="${sx}" cy="${sy}" r="2.2" /><circle class="va-mr-end" cx="${ex}" cy="${ey}" r="2.2" /></svg></span>`;
 };
 
-window.getWorkoutHubData = () => state._wkHub || null;
 // v226 — Ana Ekran "Bugün için 3 adım" (today-steps.js) için bugünün özet verisi.
 window.getTodayStepsData = () => {
   const today = getIstanbulTodayIso();
@@ -6539,7 +6538,7 @@ window.getTodayStepsData = () => {
     ),
     daysLeft: 7 - Math.round((Date.parse(today) - Date.parse(getMondayOfWeekIso(today))) / 86400000),
     bestWalk: state._bestWalk || null,
-    wk: state._wkHub || null,
+    wk: VitalArcSport.recovery(), // v563 — sıradaki kuvvet bölgesi (bestRot)
     userId: state.auth?.userId || "",
     // v378 — antrenman adımı profile göre: anketteki hareket sıklığı + seçilen aktiviteler ve son 14/28 günde
     // antrenman yapılan gün sayısı (yürüyüş dahil; bugün hariç).

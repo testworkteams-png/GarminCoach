@@ -185,10 +185,8 @@ window.VitalArcSport = (() => {
     const weekLoad = Math.round(sum(currentSport, "training_load"));
     const goals = window.getUserGoals?.() || {};
     const activeGoal = goals.activeMin || 150;
-    const hub = window.getWorkoutHubData?.() || {};
-    const weekAzm = filter
-      ? currentSport.reduce((t, a) => t + (typeof computeActiveZoneMinutes === "function" ? computeActiveZoneMinutes(a) : Math.round(Number(a.duration_seconds || 0) / 60)), 0)
-      : Number(hub.weekAzm ?? currentSport.reduce((t, a) => t + (typeof computeActiveZoneMinutes === "function" ? computeActiveZoneMinutes(a) : Math.round(Number(a.duration_seconds || 0) / 60)), 0));
+    const hub = recovery() || {};
+    const weekAzm = currentSport.reduce((t, a) => t + computeActiveZoneMinutes(a), 0);
     const weekDurMin = Math.round(sum(currentSport, "duration_seconds") / 60);
     const azmPct = Math.min(100, Math.round((weekAzm / Math.max(1, activeGoal)) * 100));
     const azmLeft = Math.max(0, activeGoal - weekAzm);
@@ -212,10 +210,8 @@ window.VitalArcSport = (() => {
     const rest = VitalArcTodaySteps.restReason(); // v530 — Bugünün planı ile aynı kural
     if (rest) {
       nextTxt = `<strong>Bugün dinlen</strong> · ${esc(rest.why)}`;
-    } else if (known(hub.readiness) && Number(hub.readiness) < 55 && typeof supportsMetric === "function" && supportsMetric(state.settings, "readiness")) {
-      nextTxt = `Hazırlık <strong>${Math.round(Number(hub.readiness))}/100</strong> · Bugün hafif yürüyüş veya esneme önerilir`;
-    } else if (can("muscle_analytics") && hub.bestRot?.title) {
-      nextTxt = `Sıradaki öneri: <strong>${esc(hub.bestRot.title)}</strong> · %${esc(hub.bestRot.score)} hazır`;
+    } else if (can("muscle_analytics") && hub.bestRot) {
+      nextTxt = `Sıradaki öneri: <strong>${esc(hub.bestRot.title)}</strong>`;
     }
     const nextBanner = can("muscle_analytics")
       ? `<button type="button" class="fs-wk-next" data-fs="plan"><span class="fs-wk-next-t">${nextTxt}</span><span class="fs-wk-next-c" aria-hidden="true">›</span></button>`
@@ -271,6 +267,26 @@ window.VitalArcSport = (() => {
       const name = new Date(key+"-15").toLocaleDateString("tr-TR",{month:"long",year:"numeric"});
       return `<section class="fm-card">${head(name,can("history_extended") ? tally(list,filter) : "")}${sessions(list)}</section>`;
     }).join("");
+  }
+
+  // v563 — Kasların son çalıştığı an ve sıradaki kuvvet bölgesi. Bugünün planı ile Antrenman aynı hesabı kullanır.
+  // Bir kas son çalışmasından 48 saat sonra hazır sayılır; bu bir tahmindir, ölçüm değildir. Yürüyüş bacağı yormuş sayılmaz.
+  const REST_MS = 48*3600000;
+  const worked = a => STRENGTH_MUSCLES.filter(m => a.session_comparison?.plan_muscles?.includes(m) ||
+    (a.activity_type==="strength_training" ? a.muscle_heatmap?.[m]>=60 : m==="Bacak" && a.activity_type!=="walking" && a.muscle_heatmap?.[m]>=75));
+  function recovery() {
+    if (!can("muscle_analytics")) return null;
+    const now = Date.now(), last = {}, at = a => Date.parse(a.start_time_local), acts = state.activities || [];
+    const strength = acts.filter(a=>a.activity_type==="strength_training" && now-at(a)<28*86400000);
+    if (!strength.length) return null;
+    for (const a of acts) for (const m of worked(a)) last[m] = Math.max(last[m] || 0,at(a));
+    // Son iki günde çalıştığı bölge bilinmeyen kuvvet seansı varsa öneri çıkmaz.
+    const unclear = strength.some(a=>now-at(a)<REST_MS && !worked(a).length);
+    // Öneri yalnız kuvveti düzenli (28 günde en az 4 seans) çalışana çıkar; hazır bölgelerden en uzun süredir çalışmayanı seçilir.
+    const ready = unclear || strength.length<4 ? [] : getStrengthPlan()
+      .map(p=>({id:p.id,title:p.title,last:Math.max(...p.muscles.map(m=>last[m] || 0))}))
+      .filter(p=>p.last && now-p.last>=REST_MS).sort((a,b)=>a.last-b.last);
+    return {last,unclear,bestRot:ready[0] || null};
   }
 
   function plan(acts) {
@@ -1462,5 +1478,5 @@ window.VitalArcSport = (() => {
     }
   });
 
-  return {finding,list,detail,water,splits,report,entry,reset};
+  return {finding,list,detail,water,splits,report,entry,reset,recovery};
 })();

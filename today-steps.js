@@ -100,7 +100,7 @@
     const usual = !beginner && !easy && P.typicalMin ? Math.max(15, Math.min(60, round5(P.typicalMin))) : base;
     let goal = usual;
     let why = rot
-      ? `Kasların %${rot.score} toparlandı${r != null ? `, hazırlık ${r}/100` : ""}.`
+      ? `Bu bölge en az iki gündür dinleniyor${r != null ? `, hazırlık puanın ${r}/100` : ""}.`
       : easy
         ? `Hazırlık puanın ${r}/100; yüksek tempo yerine kolay tempo.`
         : beginner
