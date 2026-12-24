@@ -10,6 +10,18 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Hazır, yayımlanmadı (24 Aralık, yerel `staging`) · v574 · Sabah raporu yenilenince günün hedefi bir kez baştan belirleniyor** — yalnız web. SQL ve APK gerekmez. Etkisi `garmin-coach-engine` yayınından sonra başlar, o zamana kadar hiçbir şey değişmez.
+  - **Sorun:** hedef sabah rapor gelince kilitlenir ve gün içinde büyümez. Rapor yarım gelen gece verisiyle yazıldıysa kart bütün gün "Dinlen" diyebiliyordu.
+  - **Kural (kullanıcı onayladı):** `today-steps.js` `dayGoal`. Rapor yenilendiyse (`ai_daily_brief.refreshed`) ve bugün antrenman yoksa hedef bir kez yeniden seçilir, büyüyebilir de. Kilit `redo` ile işaretlenir, sonra yine yalnız hafifler. "Gün içinde büyümez" kuralının tek istisnasıdır.
+  - **Cihazlar arası:** `redo` işaretli hedef işaretsiz olandan önce gelir, ikisi de aynıysa eskisi gibi hafif olan geçerlidir.
+  - **Sınandı:** yeni `tests/fresh-goal.cjs`, on iki bozma denemesinin hepsinde hata verdi. Telefonda denenmedi.
+- **Hazır, yayımlanmadı (24 Aralık, yerel `staging`) · `garmin-coach-engine` sabah raporu enerjiyi bekliyor, puan değişirse bir kez yenileniyor** — Edge yayını ayrı açık onay bekliyor. SQL, web ve APK gerekmez, canlı web v542 ile uyumlu.
+  - **Sorun:** rapor "hazırlığın orta seviyede" derken aynı ekranda "Formdasın" yazabiliyordu. Garmin uykuyu uyanış enerjisinden önce gönderdiğinde günün en yüksek enerjisi gece yarısından kalan düşük değerdi, puan o anda düşük çıkıyordu. Rapor günde bir kez yazıldığı için metin öyle kalıyordu. Samsung ve Fitbit'te aynı sonuç, sabah yarım gelen uyku yüzünden oluşuyordu.
+  - **Bekleme:** `evaluateWakeSleepCompletion`, enerji ölçen saatte `bb_at_wake` gelene kadar, uyanıştan sonra en çok 35 dakika raporu yazmaz (`AWAITING_ENERGY_AFTER_WAKE`, `sync_logs` içinde görünür). Uyanış enerjisi bazı günler hiç gelmediği için süre sınırlıdır.
+  - **Yenileme:** raporun yazıldığı puan `ai_daily_brief.readiness` alanında saklanır. Sonraki eşitlemede puan en az 5 değiştiyse rapor günde bir kez yeniden yazılır (`refreshed`). Bildirim tekrarlanmaz. Bu alanı olmayan eski raporlar yenilenmez.
+  - **Son 45 gün:** ilk hazır eşitlemeyle günün son puanı arasında en az 5 artış Garmin'de 38 günün 4'ünde, Samsung ve Fitbit'te 43 günün 11'inde vardı.
+  - **Günün hedefi:** yenilenen rapordan sonra hedefin de düzelmesi web v574 ile gelir (alttaki kayıt).
+  - **Sınandı:** yeni `tests/morning-report-engine.cjs` (`npm run test:edge` içinde) gerçek akışı sahte veritabanı ve YZ ile çalıştırır. On beş bozma denemesinin on üçünde hata verdi, kalan ikisi sonucu değiştirmiyordu. Gerçek Garmin eşitlemesinde denenmedi, yayından sonra `sync_logs` ile doğrulanmalı.
 - **Beta v573 (24 Aralık, `staging` `c15df9c`; canlı v542) · Vital Enerji halkası Samsung ve Fitbit'te açıldı, gün içinde değişiyor** — yalnız web, v572'nin üstüne gelir. SQL ve APK gerekmez.
   - **Hesap:** `app.js` `energyEstimate`. Sabah seviyesinden (`morningEnergy`) başlar, uyanık her saat kalanın %10'unu götürür. Antrenman buna saatte 5 (ortalama nabız 130 ve üstü) ya da 2 (105–129) puan ekler. Kestirmede düşüş durur ve saatte yaklaşık 3, en çok 8 puan artar. Yoga, meditasyon ve nefes antrenman sayılmaz. Vitamin ve su puanı değiştirmez. Hazırlık puanına geri girmez.
   - **Dayanak:** düşüş hızı, Garmin'in gün içi enerji ölçtüğü 41 günün 101 noktasından bulundu. Garmin'in uyanış değerinden başlayınca ortalama sapma yaklaşık 5, bizim sabah tahminimizden başlayınca yaklaşık 7 puan. Hız aynı günlerden seçildi, ayrı günlerle doğrulanmadı. Garmin kullanan iki kişinin verisidir.
@@ -1542,6 +1554,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **24 Aralık 2026 · v574 (yayımlanmadı)** — Sabah raporu sonradan gelen gece verisiyle yenilenirse ve bugün antrenman yoksa günün hedefi bir kez baştan belirleniyor.
 - **24 Aralık 2026 · Beta v573** — Samsung ve Fitbit'te Vital Enerji halkası, kartı ve ekranı açıldı; yaklaşık değer uyanık süre, antrenman ve kestirmeyle gün içinde değişiyor. Raporlar'daki "0/100" hatası düzeldi.
 - **24 Aralık 2026 · Beta v572 (Edge kısmı yayımlanmadı)** — Samsung ve Fitbit'te gündüz uykusu gece uykusundan ayrılıyor, Uyku ekranında yaklaşık sabah enerjisi yazıyor.
 - **24 Aralık 2026 · Beta v571** — Kritik sağlık uyarısı olan günde plan "Dinlen" yazıyor, radar kartı da plana uyuyor. Bulgu kartı eski günler ve ilaç kayıtları gelince bir kez seçiliyor ve gün içinde değişmiyor.

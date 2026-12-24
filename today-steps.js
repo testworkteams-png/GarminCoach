@@ -1,6 +1,6 @@
 /* v226 — Ana Ekran "Bugünün planı".
  *  - Bugünün hedefi: günde tek ana hedef (antrenman, yürüyüş ya da dinlenme). Sabah, gece verisi kesinleşince sabitlenir;
- *    gün içinde yalnız hafifleyebilir. Yanında küçük seçenek vardır, ikisi de tamam sayılır.
+ *    gün içinde yalnız hafifleyebilir (v574 — sabah raporu yenilenirse bir kez baştan belirlenir). Yanında küçük seçenek vardır, ikisi de tamam sayılır.
  *  - Takiplerin: yalnız bugün zamanı gelenler — ilaç dozları, tansiyon (doktor planı / hatırlatma günleri / düzenli ölçüm),
  *    kilo (tartı takvimi / düzenli tartı). Takvim cihazlar arası ortaktır: VitalArcReminders.care().
  *  - Uyku görev değildir: sabah dün geceyi, akşam yatış saatini söyleyen, sayıma girmeyen bir satırdır.
@@ -24,7 +24,8 @@
   const SHORT_DONE = { train: "Antrenman", med: "İlaçlar", bp: "Tansiyon", scale: "Kilo" };
 
   const dayId = (D) => `${D.userId || "anon"}:${D.today}`;
-  // v531 — Günün sabitlenen hedefi: { day, goal, title, why, walk }. İki cihaz farklı hesapladıysa hafif olan geçerlidir.
+  // v531 — Günün sabitlenen hedefi: { day, goal, title, why, walk, redo }. İki cihaz farklı hesapladıysa hafif olan geçerlidir;
+  // v574 — yenilenen rapordan sonra belirlenen hedef (redo) eskisinden önce gelir.
   const lockKey = (D) => `va_plan:${D.userId || "anon"}`;
   function getLock(D) {
     try {
@@ -35,7 +36,7 @@
     }
   }
   function setLock(D, p) {
-    const l = { day: D.today, goal: p.goal, title: String(p.title), why: String(p.why), walk: Boolean(p.walk) };
+    const l = { day: D.today, goal: p.goal, title: String(p.title), why: String(p.why), walk: Boolean(p.walk), redo: Boolean(p.redo) };
     try {
       localStorage.setItem(lockKey(D), JSON.stringify(l));
     } catch (_) {}
@@ -52,7 +53,7 @@
         if (!row) return; // okunamadı: bir sonraki çizimde yeniden denenir
         const plan = (Array.isArray(row.steps) ? row.steps : []).find((s) => s?.id === "train")?.plan;
         const mine = getLock(D);
-        if (plan?.day === D.today && Number.isFinite(plan.goal) && (!mine || plan.goal <= mine.goal)) setLock(D, plan);
+        if (plan?.day === D.today && Number.isFinite(plan.goal) && (!mine || (Boolean(plan.redo) === Boolean(mine.redo) ? plan.goal <= mine.goal : plan.redo))) setLock(D, plan);
         pulledKey = key;
       })
       .catch(() => {})
@@ -142,13 +143,15 @@
 
   // Sabah sabitlenen hedef: gece verisi kesinleşince (sabah raporu hazır ya da saat 10), veri gelmediyse 12'de, antrenman
   // başladıysa hemen. Sonra yalnız daha hafif bir hedefle değişir; gün içinde büyümez.
+  // v574 — Rapor eksik gece verisiyle yazılıp yenilendiyse ve bugün antrenman yoksa hedef bir kez baştan belirlenir.
   function dayGoal(D, hour) {
-    const lock = getLock(D);
+    const old = getLock(D);
+    const lock = D.refreshed && !D.activityToday && !old?.redo ? null : old;
     const rule = suggestGoal(D);
     if (lock && lock.goal <= rule.goal) return lock;
     const fresh = lock ? rule : withAi(D, rule); // sabitlendikten sonra yalnız kurallar hafifletir
     const settled = (D.readiness != null && (D.briefed || hour >= 10)) || hour >= 12 || D.activityMinToday > 0;
-    return lock || settled ? setLock(D, fresh) : fresh;
+    return old || settled ? setLock(D, { ...fresh, redo: lock ? lock.redo : D.refreshed }) : fresh;
   }
 
   function trainStep(D) {

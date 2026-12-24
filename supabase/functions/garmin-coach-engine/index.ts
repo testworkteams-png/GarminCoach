@@ -4951,6 +4951,12 @@ function evaluateWakeSleepCompletion(bio: any): { ready: boolean; reason: string
     }
   }
 
+  // 5) Garmin uykuyu, uyanış enerjisinden birkaç dakika önce gönderebilir; o arada günün en yüksek enerjisi gece yarısından kalan
+  // düşük değerdir ve hazırlık puanını düşürür. HRV'deki gibi en çok 35 dk beklenir (enerjisi hiç gelmeyen gün de var).
+  if (bio?.body_battery_max != null && bbAtWake == null && minsSinceWake != null && minsSinceWake < 35) {
+    return { ready: false, reason: "AWAITING_ENERGY_AFTER_WAKE" };
+  }
+
   return { ready: true, reason: confFinal ? `WAKE_${confRaw}` : "WAKE_SLEEP_COMPLETE" };
 }
 
@@ -5081,6 +5087,10 @@ async function runDailyAnalysisForUser(
       Date.parse(prevBrief.ai_retry_at) <= Date.now() &&
       Number(prevBrief.ai_retry_count || 0) < 3
   );
+  // Rapor yazıldıktan sonra gelen gece verisi (geç eşitlenen uyku, enerji) puanı en az 5 değiştirdiyse rapor günde bir kez yenilenir.
+  // Bildirim yeniden gönderilmez.
+  const briefRefreshDue =
+    Number.isFinite(prevBrief?.readiness) && !prevBrief.refreshed && Math.abs(readiness - prevBrief.readiness) >= 5;
   let shouldGenerateFullBrief = false;
 
   if (hasRealTodayData && wakeStatus.ready) {
@@ -5088,7 +5098,7 @@ async function runDailyAnalysisForUser(
       shouldGenerateFullBrief = true;
     } else if (!opts.isCron && !opts.isSilent && opts.force) {
       shouldGenerateFullBrief = true;
-    } else if (briefRetryDue) {
+    } else if (briefRetryDue || briefRefreshDue) {
       shouldGenerateFullBrief = true;
     }
   }
@@ -5155,6 +5165,7 @@ JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why
     aiDailyBrief = aiResult?.headline
       ? { ...aiResult, source: aiResult.model_used || "models/gemini-3.6-flash" }
       : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, redFlags, ist, activeSettings);
+    aiDailyBrief = { ...aiDailyBrief, readiness, ...(briefRefreshDue || prevBrief?.refreshed ? { refreshed: true } : {}) };
     if (aiRetryable && aiDailyBrief?.source === "LOCAL_DETERMINISTIC") {
       aiDailyBrief = {
         ...aiDailyBrief,

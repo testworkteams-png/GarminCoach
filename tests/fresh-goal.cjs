@@ -1,0 +1,70 @@
+// v574 — Yenilenen sabah raporundan sonra günün hedefi bir kez baştan belirlenir. Uydurma veriyle, gerçek getTodayStepsData üzerinden.
+const assert = require("node:assert/strict");
+
+module.exports = async (page, owner) => {
+  await page.reload();
+  assert.ok(await owner());
+  const out = await page.evaluate(async () => {
+    const saved = {bio:state.biometrics,acts:state.activities,settings:state.settings,now:Date.now,load:window.loadDailyStepOutcome,save:window.saveDailyStepOutcome};
+    const today = getIstanbulTodayIso(), key = "va_plan:"+state.auth.userId, lock = () => JSON.parse(localStorage.getItem(key) || "null");
+    const clock = t => { const ms = Date.parse(`${today}T${t}:00+03:00`); Date.now = () => ms; };
+    const day = (readiness,brief) => { state.biometrics = [{log_date:today,readiness_score:readiness,steps:1000,raw_payload:{},ai_daily_brief:brief && {headline:"Örnek",...brief}}]; };
+    const run = {activity_id:1,activity_type:"running",start_time_local:`${today}T09:00:00+03:00`,duration_seconds:300};
+    const goal = () => { const g = VitalArcTodaySteps.goal(); return [g.goal,g.title,Boolean(lock()?.redo)]; };
+    const start = (readiness=42,brief={}) => { localStorage.removeItem(key); clock("08:00"); state.activities = []; day(readiness,brief); return goal(); };
+    const res = {};
+    try {
+      state.settings = {...state.settings,goals:{...state.settings?.goals,smart:false},onboarding_profile:null};
+      // Eksik veriyle "Dinlen" sabitlendi. Puan yükselse de rapor yenilenmedikçe hedef büyümez.
+      res.first = start();
+      day(88,{}); res.noRefresh = goal();
+      day(88,{refreshed:true}); res.redo = goal(); res.why = lock().why;
+      // İkinci kez belirlenmez: yalnız hafifler, sonra yeniden büyümez.
+      day(60,{refreshed:true}); res.lighter = goal();
+      day(90,{refreshed:true}); res.once = goal();
+      // Yenilenen raporun önerdiği tür kullanılır.
+      start(); day(88,{refreshed:true,plan:{kind:"rest",minutes:0,why:"Örnek neden"}}); res.ai = [...goal(),lock().why];
+      // Bugün antrenman yapıldıysa hedef değişmez.
+      start(); state.activities = [run]; day(88,{refreshed:true}); res.active = goal();
+      // Uygulama ilk kez yenilemeden sonra açıldıysa hedef zaten doğrudur, ikinci hak doğmaz.
+      res.late = start(60,{refreshed:true}); day(90,{refreshed:true}); res.lateOnce = goal();
+      // Dünkü raporun işareti bugünü etkilemez.
+      start(); state.biometrics[0].log_date = shiftIsoDate(today,-1); state.biometrics[0].ai_daily_brief.refreshed = true; res.stale = getTodayStepsData().refreshed;
+
+      // Cihazlar arası: sunucudaki hedef görünür olunca okunur.
+      let server = null, writes = [];
+      window.loadDailyStepOutcome = async () => ({steps:server ? [{id:"train",plan:server}] : [],updated_at:null});
+      window.saveDailyStepOutcome = async row => { writes.push(row.steps.find(s=>s.id==="train").plan); return true; };
+      const pull = async (plan,mine) => { server = {day:today,title:"Sunucu",why:"x",walk:false,...plan}; localStorage.setItem(key,JSON.stringify({day:today,title:"Bu cihaz",why:"x",walk:false,...mine}));
+        document.dispatchEvent(new Event("visibilitychange")); await new Promise(r=>setTimeout(r,30)); return [lock().title,lock().goal,Boolean(lock().redo)]; };
+      day(90,{});
+      res.oldLight = await pull({goal:10},{goal:20});
+      res.newWins = await pull({goal:20,redo:true},{goal:0});
+      res.mineStays = await pull({goal:0},{goal:20,redo:true});
+      res.bothRedo = await pull({goal:10,redo:true},{goal:20,redo:true});
+      res.heavier = await pull({goal:20},{goal:10});
+      res.sent = writes.some(p=>p?.redo===true);
+    } finally {
+      Date.now = saved.now; state.biometrics = saved.bio; state.activities = saved.acts; state.settings = saved.settings;
+      window.loadDailyStepOutcome = saved.load; window.saveDailyStepOutcome = saved.save; localStorage.removeItem(key);
+    }
+    return res;
+  });
+  assert.deepEqual(out.first,[0,"Dinlen",false]);
+  assert.deepEqual(out.noRefresh,[0,"Dinlen",false]);
+  assert.ok(out.redo[0]>=20 && out.redo[2],"yeniden "+out.redo);
+  assert.doesNotMatch(out.why,/42/);
+  assert.ok(out.lighter[0]>0 && out.lighter[0]<out.redo[0] && out.lighter[2],"hafifler "+out.lighter);
+  assert.deepEqual(out.once,out.lighter);
+  assert.deepEqual(out.ai,[0,"Dinlen",true,"Örnek neden"]);
+  assert.deepEqual(out.active,[0,"Dinlen",false]);
+  assert.ok(out.late[2]);
+  assert.deepEqual(out.lateOnce,out.late);
+  assert.equal(out.stale,false);
+  assert.deepEqual(out.oldLight,["Sunucu",10,false]);
+  assert.deepEqual(out.newWins,["Sunucu",20,true]);
+  assert.deepEqual(out.mineStays,["Bu cihaz",20,true]);
+  assert.deepEqual(out.bothRedo,["Sunucu",10,true]);
+  assert.deepEqual(out.heavier,["Bu cihaz",10,false]);
+  assert.ok(out.sent,"yenilenen hedef sunucuya işaretiyle gider");
+};
