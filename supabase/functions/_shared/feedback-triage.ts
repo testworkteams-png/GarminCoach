@@ -16,6 +16,12 @@ export function cleanFeedbackText(raw: unknown): string {
     .slice(0, FEEDBACK_MAX);
 }
 
+// v597 — Uygulamanın koç yanıtı bildirimi (app.js reportCoachReply). İçinde sağlık verisi ve sakıncalı yanıt olabilir:
+// YZ'ye yeniden gönderilmez ve "saçma" sayılıp toplu temizlikte silinmez.
+export function isCoachReport(text: string): boolean {
+  return text.startsWith("Koç yanıtı bildirimi\n");
+}
+
 // YZ'ye gitmeden işaretlenen bariz durumlar. Şüphede null döner (YZ karar verir).
 export function ruleVerdict(text: string): { reason: string } | null {
   const lower = text.toLocaleLowerCase("tr");

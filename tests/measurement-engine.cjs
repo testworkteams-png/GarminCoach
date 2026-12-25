@@ -112,7 +112,8 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
   assert.match(known,/"recommended_rotation":\{"id":"chest_arms"/);
   assert.match(known,/Son antrenmanlar: 12\./);
   assert.match(unknown,/"Göğüs":"bilinmiyor".*"recommended_rotation":null/);
-  const chat = new Function("supabase","data",stripTypeScriptTypes(`${source.slice(from,to)}
+  const chat = new Function("supabase","data",stripTypeScriptTypes(`${part(source,"const knownCity =","\n\n")}
+    ${source.slice(from,to)}
     async function ask() {
       const action = "askCoach", body = {question:"Bugün ne yapayım?"}, effectiveTier = "pro", userId = "test", settings = null, integration = null;
       const aiConfig = {isPersonal:false}, ist = {dateStr:"2025-02-11"};

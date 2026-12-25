@@ -17,7 +17,7 @@ import {
   isAiOff,
 } from "../_shared/ai-client.ts";
 import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, type GoalFeature } from "../_shared/goal-templates.ts";
-import { buildFeedbackPrompt, cleanFeedbackText, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
+import { buildFeedbackPrompt, cleanFeedbackText, isCoachReport, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
 import {
   CAPPED_TYPES,
   DAILY_PUSH_CAP,
@@ -55,9 +55,9 @@ function getCorsHeaders(req?: Request) {
   };
 }
 
-const DEFAULT_LAT = 41.0256;
-const DEFAULT_LON = 29.0963;
-const DEFAULT_CITY = "Ümraniye";
+// Konum bilinmiyorsa (DEFAULT) şehir de bilinmez; eski kayıttaki sabit şehir kullanıcının yeri sayılmaz.
+const knownCity = (settings: any): string | null =>
+  settings?.location_source === "DEFAULT" ? null : settings?.active_city || null;
 const DEFAULT_GARMIN_BASE = "https://personal.connectapi.garmin.com";
 const OWNER_EMAIL = "ali@garmincoach.local";
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
@@ -272,7 +272,9 @@ async function listAdminUserIds(supabase: any): Promise<string[]> {
 // kişisel anahtarı kullanılmaz). YZ yanıt vermezse kayıt "pending" kalır; yönetici yeniden sınıflayabilir.
 async function triageAppFeedback(supabase: any, id: string, text: string, userId: string | null) {
   const rule = ruleVerdict(text);
-  let patch: Record<string, unknown> | null = rule
+  let patch: Record<string, unknown> | null = isCoachReport(text)
+    ? { status: "fits", kind: "hata", feasible: null, ai_summary: "Koç yanıtı bildirildi", ai_reason: null, classified_by: "rule" }
+    : rule
     ? { status: "nonsense", kind: null, feasible: null, ai_summary: null, ai_reason: rule.reason, classified_by: "rule" }
     : null;
   if (!patch) {
@@ -1575,9 +1577,6 @@ async function aktifKonumuBelirle(
   opts?: { liveLat?: number; liveLon?: number; liveCity?: string; liveAccuracy?: number; clearLiveGps?: boolean; liveSource?: "app" | "background" }
 ) {
   const manualCity = (settings?.manual_city_override || "").trim();
-  const defLat = settings?.default_lat ?? DEFAULT_LAT;
-  const defLon = settings?.default_lon ?? DEFAULT_LON;
-  const defCity = settings?.default_city ?? DEFAULT_CITY;
 
   if (opts?.clearLiveGps && settings?.weather_cache?.live_gps) {
     const nextCache = { ...(settings?.weather_cache || {}) };
@@ -1688,15 +1687,10 @@ async function aktifKonumuBelirle(
     return loc;
   }
 
-  // Priority 4: Fallback default
-  const defaultLoc = {
-    active_city: defCity,
-    active_lat: defLat,
-    active_lon: defLon,
-    location_source: "DEFAULT",
-  };
-  await supabase.from("athlete_settings").update({ ...defaultLoc, updated_at: new Date().toISOString() }).eq("user_id", userId);
-  return defaultLoc;
+  // Priority 4: Konum bilinmiyor
+  const unknownLoc = { active_city: null, active_lat: null, active_lon: null, location_source: "DEFAULT" };
+  await supabase.from("athlete_settings").update({ ...unknownLoc, updated_at: new Date().toISOString() }).eq("user_id", userId);
+  return unknownLoc;
 }
 
 function kiyafetOnerisiUret(tempC: number, windKmh: number, precipProb: number): string {
@@ -1725,9 +1719,11 @@ async function havaMotoruVeAksamKadran(
   supabase: any,
   userId: string,
   settings: any,
-  loc: { active_city: string; active_lat: number; active_lon: number },
+  loc: { active_city: string | null; active_lat: number | null; active_lon: number | null },
   todayStr: string
-) {
+): Promise<{ eveningWeather: any; forecast7d: any[] }> {
+  const { active_lat: lat, active_lon: lon } = loc;
+  if (lat == null || lon == null) return { eveningWeather: null, forecast7d: [] };
   const tomorrowDt = new Date(`${todayStr}T12:00:00Z`);
   tomorrowDt.setUTCDate(tomorrowDt.getUTCDate() + 1);
   const tomorrowStr = tomorrowDt.toISOString().slice(0, 10);
@@ -1744,7 +1740,7 @@ async function havaMotoruVeAksamKadran(
     (async () => {
       try {
         const metRes = await fetch(
-          `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${loc.active_lat.toFixed(4)}&lon=${loc.active_lon.toFixed(4)}`,
+          `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`,
           {
             headers: { "User-Agent": "VitalArcApp/1.0 (https://github.com/testworkteams-png/GarminCoach)" },
             signal: AbortSignal.timeout(8000),
@@ -1788,7 +1784,7 @@ async function havaMotoruVeAksamKadran(
     (async () => {
       try {
         const omRes = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${loc.active_lat}&longitude=${loc.active_lon}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,wind_speed_10m,uv_index,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,weather_code&timezone=Europe%2FIstanbul&forecast_days=7`,
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,wind_speed_10m,uv_index,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset,weather_code&timezone=Europe%2FIstanbul&forecast_days=7`,
           { signal: AbortSignal.timeout(8000) }
         );
         if (omRes.ok) {
@@ -1836,7 +1832,7 @@ async function havaMotoruVeAksamKadran(
     (async () => {
       try {
         const aqRes = await fetch(
-          `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${loc.active_lat}&longitude=${loc.active_lon}&hourly=european_aqi,pm2_5&timezone=Europe%2FIstanbul&forecast_days=2`,
+          `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=european_aqi,pm2_5&timezone=Europe%2FIstanbul&forecast_days=2`,
           { signal: AbortSignal.timeout(8000) }
         );
         if (aqRes.ok) {
@@ -1915,8 +1911,8 @@ async function havaMotoruVeAksamKadran(
 
   const eveningWeather = {
     city: loc.active_city,
-    lat: loc.active_lat,
-    lon: loc.active_lon,
+    lat,
+    lon,
     source: hasLiveMet ? "MET Norway + Open-Meteo AQI" : primarySource,
     window: "00:00-23:00",
     temp_c: finalTemp,
@@ -3204,15 +3200,17 @@ function yerelGunlukYorumOlustur(bio: any, weather: any, flags: any[], ist: Ista
     strengthRec = "Hazırlığın yüksek; planladığın antrenmanı normal yoğunlukta yapabilirsin.";
   }
 
-  const aqiNote = weather?.dial_level === "KIRMIZI"
+  const aqiNote = !weather
+    ? "5–6 km tempolu yürüyüş uygun; çıkmadan önce havaya bak."
+    : weather.dial_level === "KIRMIZI"
     ? "Akşam hava kalitesi düşük — açık hava yerine evde hafif yürüyüş veya esneme seç."
-    : `${weather?.city ?? DEFAULT_CITY} 17:00–21:00 penceresi ${weather?.temp_c ?? 13}°C, hava kalitesi ${weather?.aqi_max ?? 25} (${weather?.dial_level ?? "YEŞİL"}). 5–6 km tempolu yürüyüş uygun.`;
+    : `${weather.city} 17:00–21:00 penceresi ${weather?.temp_c ?? 13}°C, hava kalitesi ${weather?.aqi_max ?? 25} (${weather?.dial_level ?? "YEŞİL"}). 5–6 km tempolu yürüyüş uygun.`;
 
   return {
     headline,
     morning_coach_note: morningNote,
     strength_prescription: strengthRec,
-    evening_walk_plan: `${aqiNote} Öneri: ${weather?.clothing_advice ?? "Hafif katmanlı giyim."}`,
+    evening_walk_plan: weather ? `${aqiNote} Öneri: ${weather.clothing_advice ?? "Hafif katmanlı giyim."}` : aqiNote,
     actions: [strengthRec.split(/(?<=[.;])\s+/)[0], weather?.dial_level === "KIRMIZI" ? "Akşam açık hava yerine evde hafif hareket seç."
       : hasAlert || score < 55 ? "Akşam kısa ve hafif bir yürüyüş yeterli." : "Akşam 30–40 dk tempolu yürüyüş yap."],
     source: "LOCAL_DETERMINISTIC",
@@ -4572,7 +4570,7 @@ async function syncFromGarminForUser(
             training_load: trLoad && trLoad > 0 ? trLoad : null,
             start_lat: a.startLatitude ?? null,
             start_lon: a.startLongitude ?? null,
-            location_name: a.startLatitude != null ? (settings?.active_city || null) : null,
+            location_name: a.startLatitude != null ? knownCity(settings) : null,
             hr_zones: hrZones,
             exercise_sets: parsedSets,
             muscle_heatmap: muscleHeatmap,
@@ -5131,7 +5129,7 @@ ${coachHrvLine(bio.hrv_nightly_avg ?? null, hrv7Avg, activeSettings)}.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
 ${MUSCLE_PROMPT_RULE}
 Son antrenmanlar: ${JSON.stringify(recentWorkoutsForPlan(ctxActs || [], ist.dateStr))}. Haftalık aktif hedef: ${Number(activeSettings?.goals?.active_week_min) || 150} dk.
-Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.
+${eveningWeather ? `Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.` : "Konum ve hava bilinmiyor: şehir, sıcaklık, hava kalitesi ya da kıyafet yazma."}
 Uyarılar: ${JSON.stringify(redFlags)}.
 Kurallar (v388 — sabah raporu tek bakışta okunmalı): headline en fazla 60 karakter ve bugünün kararını söylesin. morning_coach_note en fazla 2 cümle, nedenini anlatsın. strength_prescription ve evening_walk_plan en fazla 2'şer cümle; kişinin son antrenmanlarına dayan, veride olmayan ağırlık, saat veya program uydurma. actions: bugün yapılacak en fazla 3 madde, her biri en fazla 70 karakter, emir kipinde. Aynı kökten gelen uyarıları (nabız, HRV, solunum, uyku stresi) tek sorun olarak ele al, tek tek sayma.
 plan: bugünün tek ana hedefi. kind şunlardan biri: rest, easy (hafif antrenman), walk, run, bike, swim, strength, yoga, row. Kişinin sevdiği ve son haftalarda yaptığı türlerden seç; dün yapılan ağır antrenmanı bugün tekrarlama. Hazırlık 55'in altındaysa ya da ciddi uyarı varsa rest; 55–69 arasında easy, walk ya da yoga ve en fazla 20 dakika. minutes: 10–60, 5'in katı, son antrenmanlarının alışılmış süresine yakın ve rahat ulaşılabilir; rest için 0. why: neden bugün bunun seçildiğini kişinin verisine dayanarak söyleyen tek cümle, en fazla 90 karakter, dakika yazma, suçlama ya da baskı yok. Diğer alanlar planla çelişmesin.
@@ -5421,8 +5419,8 @@ async function generateWeeklyStrategyForUser(
 
   const firstName = formatAthleteFirstName(settings?.display_name);
   const athleteCtx = buildAthletePromptContext(settings, undefined, "weekly");
-  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}Konum: ${loc.active_city}. ${coachHrvLine(undefined, hrvCur || null, settings)}. Haftalık ortalamalar: Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
-7 günlük hava tahmini: ${JSON.stringify(forecast7d)}.
+  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}${loc.active_city ? `Konum: ${loc.active_city}. ` : ""}${coachHrvLine(undefined, hrvCur || null, settings)}. Haftalık ortalamalar: Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
+${forecast7d.length ? `7 günlük hava tahmini: ${JSON.stringify(forecast7d)}.` : "Konum ve hava bilinmiyor: şehir ya da hava yazma."}
 JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazartesi","focus":"...","plan":"...","intensity":"..."}]}`;
 
   const weeklyAiRes = await callUserAiJson(
@@ -5446,7 +5444,7 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
   const hrvCurText = hrvCur ? `${hrvCur} ms` : "kayıt yok";
   const execSummary =
     aiResp?.ai_executive_summary ||
-    `Haftalık Yönetici Özeti: Ortalama HRV ${hrvCur ? `${hrvCurText} (${wowDeltas.hrv_delta_ms >= 0 ? "+" : ""}${wowDeltas.hrv_delta_ms})` : hrvCurText}, Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100. ${loc.active_city} için 7 günlük hava penceresine göre haftalık kuvvet ve yürüyüş dengesi planlandı.`;
+    `Haftalık Yönetici Özeti: Ortalama HRV ${hrvCur ? `${hrvCurText} (${wowDeltas.hrv_delta_ms >= 0 ? "+" : ""}${wowDeltas.hrv_delta_ms})` : hrvCurText}, Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100. ${loc.active_city ? `${loc.active_city} için 7 günlük hava penceresine göre h` : "H"}aftalık kuvvet ve yürüyüş dengesi planlandı.`;
 
   const baseRhr = settings?.base_rhr ?? 46;
   const baseHrv = settings?.base_hrv_min ?? 59;
@@ -5916,7 +5914,6 @@ Deno.serve(async (req: Request) => {
       // S1 (v89) — Kayıt artık doğum tarihi istemiyor: verilmezse null kalır ("Profilini tamamla" kartı ister).
       const birthYearRaw = birthDate ? Number(birthDate.slice(0, 4)) : body.birth_year ? Number(body.birth_year) : NaN;
       const birthYear = Number.isFinite(birthYearRaw) ? Math.min(2020, Math.max(1920, Math.round(birthYearRaw))) : null;
-      const defaultCity = String(body.default_city || "İstanbul").trim().slice(0, 80) || "İstanbul";
 
       const gender = ["female", "male", "other", "unspecified"].includes(String(body.gender))
         ? String(body.gender)
@@ -6006,8 +6003,6 @@ Deno.serve(async (req: Request) => {
         hrv_warn_threshold: 35,
         hrv_extreme_threshold: 28,
         weekly_routine: {},
-        default_city: defaultCity,
-        active_city: defaultCity,
         location_source: "DEFAULT",
         role: "user",
         is_active: true,
@@ -7042,7 +7037,7 @@ Deno.serve(async (req: Request) => {
             device_brand: s.device_brand || "garmin",
             device_model: s.device_model || s.weather_cache?.garmin_device?.name || null,
             adaptive_baselines: s.adaptive_baselines !== false,
-            active_city: s.active_city || s.default_city || null,
+            active_city: knownCity(s),
             location_source: s.location_source || "DEFAULT",
             location_updated_at: s.weather_cache?.live_gps?.updated_at || null,
             location_live_source: s.weather_cache?.live_gps?.source || null,
@@ -7918,7 +7913,6 @@ Deno.serve(async (req: Request) => {
       const allowedFields = [
         "display_name",
         "manual_city_override",
-        "default_city",
         "birth_year",
         "gender",
         "show_gender_badge",
@@ -8022,7 +8016,7 @@ Deno.serve(async (req: Request) => {
         user_id: userId,
         job_type: "WEATHER_REFRESH",
         status: "OK",
-        details: { city: loc.active_city, dial: eveningWeather.dial_level, aqi: eveningWeather.aqi_max },
+        details: { city: loc.active_city, dial: eveningWeather?.dial_level ?? null, aqi: eveningWeather?.aqi_max ?? null },
       });
       return reply({ ok: true, loc, eveningWeather, forecast7d });
     }
@@ -8226,7 +8220,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
         load: a.training_load,
         start: a.start_time_local,
       }));
-      const rawEw = todayBio.evening_weather || {};
+      const rawEw = (knownCity(settings) && todayBio.evening_weather) || {};
       const compactWeather = rawEw.city || rawEw.temp_c != null
         ? {
             city: rawEw.city,
@@ -8284,10 +8278,12 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       let fallbackAnswer = `Bugünkü Hazırlık Skorun ${todayBio.readiness_score ?? "--"}/100 (7G Ort. HRV ${avgHrvText}, Uyku Borcu ${deepContext.sleep_7d_debt_h} sa). ${nextRot ? `Sıradaki kuvvet bölgen ${nextRot.title}. ` : ""}`;
       const items: string[] = [];
       if (qLow.includes("yürüyüş") || qLow.includes("hava") || qLow.includes("akşam")) {
-        const ew = todayBio.evening_weather || {};
-        fallbackAnswer += `${ew.city || settings?.active_city || DEFAULT_CITY} akşam 17:00–21:00 penceresi ${ew.temp_c ?? 13}°C, hava kalitesi ${ew.aqi_max ?? 25} (${ew.dial_level || "SARI"}).`;
+        const ew = knownCity(settings) ? todayBio.evening_weather : null;
+        fallbackAnswer += ew
+          ? `${ew.city} akşam 17:00–21:00 penceresi ${ew.temp_c ?? 13}°C, hava kalitesi ${ew.aqi_max ?? 25} (${ew.dial_level || "SARI"}).`
+          : "Konumun bilinmediği için hava bilgisi veremiyorum. Ayarlar'da Konum bölümünden şehrini seçebilirsin.";
         items.push("Rahat tempo yürüyüş (Zone 2)");
-        items.push(`Gün batımı: ${ew.sunset || "17:40"}`);
+        if (ew) items.push(`Gün batımı: ${ew.sunset || "17:40"}`);
       } else {
         fallbackAnswer += `Değerlerin dengeli (HRV ${avgHrvText} / ${avgRhr} atım/dk nabız).`;
         if (nextRot) items.push(`Sıradaki kuvvet bölgen: ${nextRot.title}`);
@@ -8501,7 +8497,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         rawActName ||
         (mode === "strength_training"
           ? `Evde ${weightKg} kg Dambıl Kuvvet (${sets}x${reps})`
-          : `${settings?.active_city || DEFAULT_CITY} ${mode === "running" ? "Koşu" : "Yürüyüş"} (${distanceKm} km)`);
+          : `${[knownCity(settings), mode === "running" ? "Koşu" : "Yürüyüş"].filter(Boolean).join(" ")} (${distanceKm} km)`);
 
       const newAct = {
         user_id: userId,
@@ -8522,7 +8518,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         training_load: null,
         start_lat: null,
         start_lon: null,
-        location_name: settings?.active_city ?? DEFAULT_CITY,
+        location_name: knownCity(settings),
         hr_zones: null,
         exercise_sets: exerciseSets,
         muscle_heatmap: muscleHeatmap,
@@ -9912,7 +9908,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             elevation_gain: Number(elevGain.toFixed(2)),
             start_lat: mergedHcRoute?.[0]?.[0] ?? prevAct?.start_lat ?? null,
             start_lon: mergedHcRoute?.[0]?.[1] ?? prevAct?.start_lon ?? null,
-            location_name: mergedHcRoute?.length ? (settings?.active_city || null) : null,
+            location_name: mergedHcRoute?.length ? knownCity(settings) : null,
             hr_zones: hrZones,
             muscle_heatmap: muscleHeatmap,
             time_series: {

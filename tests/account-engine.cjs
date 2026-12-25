@@ -63,5 +63,24 @@ function db(error = null) {
   assert.equal(mock.patch.bg_location_enabled, false);
   assert.equal((await run({ action: "setBgLocation", enabled: true }, fixed, db())).status, 409);
   assert.equal((await run({ action: "reportBackgroundLocation" }, fixed, db())).disabled, true);
+
+  // v598 — Konumu bilinmeyen hesaba sabit şehir ve onun havası yazılmaz; hava servisi hiç çağrılmaz.
+  const part = (from, to) => { const i = src.indexOf(from), j = src.indexOf(to, i); assert(i >= 0 && j > i, from); return src.slice(i, j); };
+  const place = new Function("fetch", stripTypeScriptTypes([
+    part("const knownCity =", "\n\n"), part("async function aktifKonumuBelirle(", "\nfunction kiyafetOnerisiUret("),
+    part("async function havaMotoruVeAksamKadran(", "\nfunction detectRedFlags("), part("function yerelGunlukYorumOlustur(", "\nfunction yerelHaftalikProgramOlustur("),
+  ].join("\n")) + "\nconst alertIssueSummary = () => ''; return { knownCity, aktifKonumuBelirle, havaMotoruVeAksamKadran, yerelGunlukYorumOlustur };")(() => { throw new Error("ağ çağrısı"); });
+  let saved = null;
+  const chain = { select: () => chain, eq: () => chain, neq: () => chain, not: () => chain, order: () => chain, limit: async () => ({ data: [] }), update: (p) => { saved = p; return chain; } };
+  const old = { default_city: "Örnekşehir", default_lat: 1, default_lon: 2, active_city: "Örnekşehir", location_source: "DEFAULT" };
+  const loc = await place.aktifKonumuBelirle({ from: () => chain }, "example", old);
+  assert.deepEqual(loc, { active_city: null, active_lat: null, active_lon: null, location_source: "DEFAULT" });
+  assert.equal(saved.active_city, null);
+  assert.deepEqual(await place.havaMotoruVeAksamKadran({ from: () => chain }, "example", old, loc, "2026-12-25"), { eveningWeather: null, forecast7d: [] });
+  assert.equal(place.knownCity(old), null);
+  assert.equal(place.knownCity({ active_city: "Ankara", location_source: "MANUAL" }), "Ankara");
+  const brief = place.yerelGunlukYorumOlustur({ readiness_score: 70 }, null, [], { dayOfWeekTr: "Cuma" }, {});
+  assert(!/°C|null|undefined|hava kalitesi/.test(brief.evening_walk_plan), brief.evening_walk_plan);
+  assert(!/Ümraniye|"İstanbul"/.test(src), "Sabit şehir");
   console.log("Motor hesap ve konum testleri geçti.");
 })().catch((e) => { console.error(e); process.exitCode = 1; });
