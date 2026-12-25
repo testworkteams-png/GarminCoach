@@ -19,7 +19,14 @@
   - **Metin:** "Yönetici Kokpiti", "MVP", "CEO", "ACWR", "Sweet Spot" ve benzerleri sade Türkçe oldu. Ondalıklar virgüllü. Kan oksijeni kartından VO₂ ve kondisyon yaşı çıktı.
   - **Doğrulama:** `tests/fresh-sport.cjs`, `tests/fresh.cjs`, `tests/fresh-energy.cjs`. İlk sürümdeki sekiz bozma denemesi yakalandı. Samsung, Fitbit, yeni kullanıcı, ilk gün, Temel ve Plus örnek hesaplarıyla bütün sekmeler, dört rapor ve yedi ölçüm ekranı tarandı. Hafta, Koç ve arşiv akışı iki temada, 320 ve 390 genişlikte denendi. Bu sürüm gerçek telefonda denenmedi.
   - **Karar bekliyor:** yapay zekânın adı ve işareti. Öneri Vitali ve kolları açık V. Uygulamada ad değişmedi. Seçenekler Figma'da "19 Yapay zekâ · İsim ve işaret", rapor ekranları "18 Raporlar · Sade yapı" sayfasında. Ad kesinleşmeden TÜRKPATENT araması gerekir.
-  - **Beta yayını:** kullanıcının açık isteğiyle yalnız betaya gönderildi. Pages `51787905555` ve VitalArc Tests `51787905561` başarılı. Betadaki 55 ve canlıdaki 57 dosya dallarıyla aynı, oturumsuz iki açılışta hata yok. Canlı web, Edge ve APK değişmedi. Sahip telefonunda deneme bekliyor.
+  - **Beta yayını:** kullanıcının açık isteğiyle yalnız betaya gönderildi. Pages `51787905555` ve VitalArc Tests `51787905561` başarılı. Betadaki 55 ve canlıdaki 57 dosya dallarıyla aynı, oturumsuz iki açılışta hata yok. Canlı web, Edge ve APK değişmedi.
+  - **Telefon turu (v586, sahip telefonu, yalnız okuma):** dört rapor, satır açma, haftalık arşiv, ölçüme geçiş ve üç dönemin ayrıntıları çalışıyor, bozuk metin yok. **Açık** kusurlar:
+    - Aynı gecenin farkı iki ekranda ayrı çıkıyor. Bugün (`ufuk.js` `render`) önceki 7 günün ortalamasını, rapor (`fresh-sport.js` `compare`) 14 günün ortancasını, HRV ayrıntısı 7 gün ortalamasını kullanıyor. Aşırı uzun iki gece ortalamayı kaydırıyor. Tek ölçü seçilmeli.
+    - Raporun "Bugün" satırı planın yapay zekâ gerekçesini aynen yazıyor, kısa gecede uykuyu övebiliyor. "Günün özeti" de düşük HRV'ye yüksek diyebiliyor. Kaynak sunucu metni (`garmin-coach-engine`, `ai-insights-engine`), webde gerekçe satırı gizlenebilir.
+    - Hafta › Ayrıntılar › Haftalık hedeflerin tablosunda "Gerçekleşen" ve "Durum" sütunları ekran dışında kalıyor.
+    - Aynı bölümde değerler raporun hazırlandığı güne kadarki 7 günü, "Rapor haftası" grafiği o günden sonraki haftayı gösteriyor.
+    - Yıl raporunda "En uzun seri" yalnız adım hedefini, Hafta ve Ay "hareketli gün"ü antrenmanla birlikte sayıyor.
+    - Cuma günü bu haftanın haftalık raporu hâlâ yoktu, nedeni araştırılmadı.
   - **Kapsam dışı:** Temel üyelikte Hafta sekmesi kilitli, elle EKG kapalı (ürün kararı). Haftalık bildirim başlığı hâlâ "Yönetici Raporu" (Edge).
 - **Beta v585 · İlaçlar ve Tahlil ekranında yerleşim düzeltmeleri (25 Aralık, `staging` `1c76dd1`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v585`, `app-updater.js` → `v585`. SQL, Edge ve APK gerekmez.
   - **İlaçlar:** işaret dairesi oval görünüyordu, çünkü genel 44 piksel yükseklik kuralı 32 piksellik daireyi uzatıyordu. Daire artık yuvarlak, dokunma alanı görünmez bir çevreyle yine 44 piksel. "Günlük plan" ile "İlaçları yönet" kartları birbirine yapışıktı, aralarında 8 piksel var.
