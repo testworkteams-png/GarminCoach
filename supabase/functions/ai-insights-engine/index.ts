@@ -591,7 +591,8 @@ function buildDeterministicInsight(
   todayBio: any,
   trendSummary: any,
   latestAct: any,
-  critical: boolean
+  critical: boolean,
+  shortNight: boolean
 ) {
   const namePrefix = firstName ? `${firstName}, ` : "";
   if (critical) {
@@ -612,7 +613,7 @@ function buildDeterministicInsight(
     todayBio?.rhr != null && trendSummary.rhr_14d != null
       ? Number(todayBio.rhr) - trendSummary.rhr_14d
       : 0;
-  const sleepLow = todayBio?.sleep_score != null && Number(todayBio.sleep_score) < 68;
+  const sleepLow = shortNight || todayBio?.sleep_score != null && Number(todayBio.sleep_score) < 68;
 
   if (hasNewActToday && latestAct) {
     return {
@@ -776,6 +777,17 @@ async function generateOrFetchInsightForUser(
     .filter((i: any) => i.feedback === -1)
     .map((i: any) => `[${i.category}] ${i.title}`);
 
+  // Kısa gece ölçüsü sabah raporuyla aynı (garmin-coach-engine): süre, hedefin ya da son 7 kaydın ortalamasının en az 1 saat altında.
+  const sleepGoalH = Number(settings?.goals?.sleep_target_hours) || 7.5;
+  const nightMin = Math.round(Number(todayBio?.sleep_seconds || 0) / 60);
+  const usualMin = Number(avgNums(recentBios.slice(0, 7), "sleep_seconds") || 0) / 60;
+  const shortNight = nightMin > 0 && Math.max(sleepGoalH * 60, usualMin) - nightMin >= 60;
+  const lowHrv = todayBio?.hrv_nightly_avg != null && trendSummary.hrv_14d != null && Number(todayBio.hrv_nightly_avg) - trendSummary.hrv_14d <= -4;
+  const nightNote = [
+    shortNight ? "Son gece kısa uyudu: hiçbir alanda uykuyu övme, uykuyu olumlu bir neden olarak yazma." : "",
+    lowHrv ? "HRV kendi 14 günlük ortalamasının altında: yüksek, iyi ya da yükseliyor diye anlatma." : "",
+  ].filter(Boolean).join(" ");
+
   const todaySnapshot = todayBio
     ? {
         date: todayBio.log_date,
@@ -784,6 +796,7 @@ async function generateOrFetchInsightForUser(
         body_battery_max: todayBio.body_battery_max,
         sleep_score: todayBio.sleep_score,
         sleep_hours: todayBio.sleep_seconds ? Number((Number(todayBio.sleep_seconds) / 3600).toFixed(1)) : null,
+        sleep_goal_hours: sleepGoalH,
         sleep_stress: todayBio.sleep_stress_avg,
         hrv: todayBio.hrv_nightly_avg,
         rhr: todayBio.rhr,
@@ -883,6 +896,7 @@ ${cardioSummaryNote}
 ${buildSurveyPromptNote(settings)}
 Kural: günün antrenmanını ve yatış saatini uygulamadaki "Bugünün planı" gösterir ve gün içinde günceller. Bu yüzden başlıkta, özette ve öneride antrenman türü, süresi ya da yoğunluğu, adım hedefi ve yatış saati verme; "bugün yüklenmeye hazırsın" gibi yönlendirme yapma. Dinlenmeyi yalnız yukarıda bir UYARI varsa öner.
 Güncel Biyometrik Durum: ${JSON.stringify(todaySnapshot)}
+${nightNote}
 Son 14 Günlük Ortalamalar ve Yük Trendi: ${JSON.stringify(trendSummary)}
 En Son Aktivite: ${JSON.stringify(latestActSummary)}
 Kullanıcının Geçmiş İçgörü Tercihleri (Beğenilenler): ${JSON.stringify(likedTopics)}
@@ -922,7 +936,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
     throw Object.assign(new Error(errMsg), { code: "PERSONAL_AI_ERROR", httpStatus: 502 });
   }
 
-  const fallback = buildDeterministicInsight(firstName, todayBio, trendSummary, recentActs[0], critical);
+  const fallback = buildDeterministicInsight(firstName, todayBio, trendSummary, recentActs[0], critical, shortNight);
 
   const rawCat = String(aiOut?.category || fallback.category).toLowerCase().trim();
   const category = VALID_CATEGORIES.has(rawCat) ? rawCat : "genel";
@@ -1181,7 +1195,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, onboarding_survey, deletion_requested_at")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
@@ -1285,7 +1299,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, onboarding_survey")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, goals, onboarding_survey")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
