@@ -9854,15 +9854,18 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         const maxHr = clampOptNum(a.max_hr, 30, 240, true);
         const avgSpeed = durSec > 0 && distM > 0 ? Number((distM / durSec).toFixed(3)) : 0;
 
-        const rawHrSeries = Array.isArray(a.hr_series)
-          ? a.hr_series.slice(0, 240).map((v: any) => clampOptNum(v, 30, 240, true)).filter((v: any) => v != null) as number[]
+        // Ölçüm olmayan dilim null kalır, zaman ekseni kaymaz. Bölgeler yalnız ölçülen dilimlerden hesaplanır.
+        const hrSlots: (number | null)[] = Array.isArray(a.hr_series)
+          ? a.hr_series.slice(0, 240).map((v: any) => clampOptNum(v, 30, 240, true))
           : [];
+        const hrBeats = hrSlots.filter((v) => v != null) as number[];
+        const rawHrSeries = hrBeats.length ? hrSlots : [];
         const rawRoute = normalizeRouteCoords(a.route, 5);
 
         let hrZones: any[] | null = null;
-        if (rawHrSeries.length >= 4) {
+        if (hrBeats.length >= 4) {
           const zCounts = [0, 0, 0, 0, 0];
-          for (const hr of rawHrSeries) {
+          for (const hr of hrBeats) {
             const pct = hr / userMaxHr;
             if (pct < 0.60) zCounts[0]++;
             else if (pct < 0.70) zCounts[1]++;
@@ -9870,7 +9873,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
             else if (pct < 0.90) zCounts[3]++;
             else zCounts[4]++;
           }
-          const tot = rawHrSeries.length;
+          const tot = hrBeats.length;
           const zoneLabels = ["Toparlanma", "Aerobik Baz", "Tempo", "Eşik", "VO2Max"];
           hrZones = zCounts.map((c, idx) => ({
             zone: `Z${idx + 1}`,

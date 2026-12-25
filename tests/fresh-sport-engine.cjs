@@ -46,7 +46,7 @@ const kindTest = async () => {
 
   const sync = new Function("supabase","actCandidates",stripTypeScriptTypes(`
     const userId = "u", settings = {}, userMaxHr = 180; let syncedActivities = 0;
-    const clampOptNum = v => v==null ? null : Number(v), normalizeRouteCoords = () => null, downsampleRoutePreview = () => null, buildMuscleHeatmapFromActivity = () => ({});
+    const clampOptNum = (v,min,max,round) => v==null ? null : round ? Math.round(v) : Number(v), normalizeRouteCoords = () => null, downsampleRoutePreview = () => null, buildMuscleHeatmapFromActivity = () => ({});
     const resolveHcActivityTypeAndName = t => ({type:t,name:"Yürüyüş"}), HC_WATCH_SOURCE_APPS = new Set(["com.fitbit.FitbitMobile"]);
     ${src.slice(src.indexOf("function hcSpeedPower"),src.indexOf("// v90 — Aynı hareket birden çok"))}
     ${src.slice(src.indexOf("function hcSessionRank"),src.indexOf("function resolveHcActivityTypeAndName"))}
@@ -81,6 +81,13 @@ const kindTest = async () => {
   assert.deepEqual(saved(ride),kept);
   assert.deepEqual(saved((await feed(ride,1,30))[0]),kept);
   assert.deepEqual(saved(plain[0]),{},"hız ve güç yoksa alan açılmaz");
+  // Nabızda ölçümsüz dilim yerinde kalır, bölgeler yalnız ölçülen dilimlerden hesaplanır (en yüksek nabız 180).
+  const [beat] = await feed(walk(1,30,fitbit,null),1,30,fitbit,{hr_series:[100,null,null,120.4,150,170]});
+  assert.deepEqual(beat.time_series.hr,[100,null,null,120,150,170]);
+  assert.deepEqual(beat.time_series.labels,["0 dk","6 dk","12 dk","18 dk","24 dk","30 dk"]);
+  assert.deepEqual(beat.hr_zones.map(z=>z.seconds),[450,450,0,450,450]);
+  const [none] = await feed(walk(1,30,fitbit,null),1,30,fitbit,{hr_series:[null,null]});
+  assert.deepEqual([none.time_series.hr,none.time_series.labels,none.hr_zones],[[],[],null]);
 };
 const planSrc = src.slice(src.indexOf("const DAY_PLAN_KINDS"),src.indexOf("function yerelHaftalikProgramOlustur("));
 const {cleanDayPlan,recentWorkoutsForPlan} = new Function(stripTypeScriptTypes(planSrc)+"return {cleanDayPlan,recentWorkoutsForPlan};")();

@@ -23,7 +23,7 @@
   - **İzin:** Antrenman ekranındaki tek satırdan yalnız bu iki tür istenir. Satır yalnız Samsung'da çıkar, başka saatte veri görülürse tanıda listelenir.
   - **Doğrulama:** `tests/speed-power-engine.cjs`, `tests/fresh-sport-engine.cjs`, `tests/fresh-sport.cjs` ve `tests/fresh-permission.cjs`. Android kodu derlendi ve API 34 emülatöründeki Health Connect'e yazılan uydurma koşu doğru okundu (1.000'i aşan kayıt, boş ara, duruş, seans dışı değer). Ekrana iki temada, 320 ve 412 genişlikte bakıldı.
   - **Bekleyen:** gerçek Samsung seansı. Hız ve güç Samsung'un resmi eşleme tablosunda var ama sahada hiç görülmedi, gücün hangi antrenmanlarda yazıldığı bilinmiyor. İzin penceresi gerçek telefonda denenmedi.
-  - **Ayrı bulgu, düzeltilmedi:** Android'de nabız serisi 36 örneğe indirilirken seansın sonu kesilebiliyor (`step = size / 36`, 36'da durma). 71 örnekte yalnız ilk yarı gelir. Nabız grafiğini, nabız bölgelerini ve hızla aynı ana bakmayı etkiler.
+  - **Nabız serisi düzeltildi (yerelde, yayımlanmadı; web dosyası değişmedi, sürüm artmadı):** Android nabzı 36 örneğe indirirken seansın sonunu kesebiliyordu, 71 örnekte yalnız ilk yarı geliyordu. Binden fazla nabız kaydı olan seansta da ilk sayfa okunuyordu. Artık bütün sayfalar okunur, nabız da hız ve güçle aynı 60 zaman dilimine bölünür (`seriesOf`). Edge ölçümsüz dilimi `null` saklar, nabız bölgelerini yalnız ölçülen dilimlerden hesaplar. Samsung ve Fitbit'i etkiler, aynı Edge ve Android yayınına girer. Eski Edge ile yeni APK birlikte çalışır, yalnız aralar kapanmış görünür. Emülatörde 1.500 kayıtlık ve 72 örnekli iki uydurma koşu baştan sona geldi, boşluk hızla eşleşti. Son 14 günün seansları yeni APK ile eşitlenince yenilenir, daha eskiler kesik kalabilir. Gerçek telefonda denenmedi.
 - **Beta v582 · "Veri bekleniyor" yerine gerçek neden (25 Aralık, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v582`, `app-updater.js` → `v582`. SQL, Edge ve APK değişmedi. v581 ile birlikte yayımlanır.
   - **Tansiyon ve kilo:** Sağlık kutucuklarında "Ölçüm ekle", Bugün tansiyon kutucuğunda "Ölçüm ekle ›" yazar. Kayıtlar henüz yüklenmediyse "Veri bekleniyor", okunamadıysa "Okunamadı" kalır.
   - **Hiç gelmeyen veri:** Sağlık'taki HRV ve solunum satırı ile cilt sıcaklığı ekranı `VitalArcHcDiag.emptyText` kullanır. Sıra: "İzin kapalı", "Bu saat göndermiyor", "Veri bekleniyor". Son iki haftada verisi olan ölçüm ve Fitbit'in yazdığı bilinen HRV, solunum, cilt ısısı için "göndermiyor" denmez.
@@ -1660,6 +1660,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **Yerel · 25 Aralık 2026** — Samsung ve Fitbit antrenmanında nabız grafiği ve bölgeleri seansın tamamını kapsar. Yayımlanmadı, Edge ve yeni Android sürümü gerekir.
 - **Beta v584 · 25 Aralık 2026** — Garmin dinlenik nabız ikazında nabzın en sakin yarım saati, hesaplanan değer olarak. Canlıda değil.
 - **Beta v583 · 25 Aralık 2026** — Samsung antrenmanlarında hız ve güç grafiği, ortalama güç. Canlıda değil, veri için Edge ve yeni Android sürümü de gerekir.
 - **Beta v582 · 25 Aralık 2026** — Değeri olmayan ölçümde "Veri bekleniyor" yerine "Ölçüm ekle", "Bu saat göndermiyor" ya da "İzin kapalı". Canlıda değil.

@@ -4179,23 +4179,29 @@ jobs:
                   return out
               }
 
-              // Hız ve güç serisi: seans SERIES_POINTS eşit zaman dilimine bölünür, her dilimin ortalaması yazılır. Ölçüm olmayan
-              // dilim null kalır ki sonraki değerler zaman ekseninde kaymasın. Ortalama ve en yüksek ham örneklerden alınır.
+              // Nabız, hız ve güç serisi: seansın tamamı SERIES_POINTS eşit zaman dilimine bölünür, her dilimin ortalaması yazılır.
+              // Ölçüm olmayan dilim null kalır ki sonraki değerler zaman ekseninde kaymasın ve üç seri aynı ana denk gelsin.
               private const val SERIES_POINTS = 60
-              private fun putSeries(obj: JSONObject, name: String, samples: List<Pair<Instant, Double>>, start: Instant, end: Instant) {
+              private fun round2(v: Double) = (v * 100.0).roundToLong() / 100.0
+              private fun seriesOf(samples: List<Pair<Instant, Double>>, start: Instant, end: Instant): JSONArray {
                   val span = end.toEpochMilli() - start.toEpochMilli()
-                  val inside = samples.filter { it.second.isFinite() && it.first >= start && it.first <= end }
-                  if (span <= 0L || inside.size < 2) return
+                  val inside = samples.filter { it.first >= start && it.first <= end }
+                  if (span <= 0L || inside.isEmpty()) return JSONArray()
                   val byBucket = inside.groupBy {
                       ((it.first.toEpochMilli() - start.toEpochMilli()) * SERIES_POINTS / span).toInt().coerceIn(0, SERIES_POINTS - 1)
                   }
-                  fun round2(v: Double) = (v * 100.0).roundToLong() / 100.0
                   val arr = JSONArray()
                   for (i in 0 until SERIES_POINTS) {
                       val vals = byBucket[i]
                       if (vals == null) arr.put(JSONObject.NULL) else arr.put(round2(vals.map { it.second }.average()))
                   }
-                  obj.put("${name}_series", arr)
+                  return arr
+              }
+              // Hız ve güç: ortalama ve en yüksek ham örneklerden alınır.
+              private fun putSeries(obj: JSONObject, name: String, samples: List<Pair<Instant, Double>>, start: Instant, end: Instant) {
+                  val inside = samples.filter { it.first >= start && it.first <= end }
+                  if (inside.size < 2) return
+                  obj.put("${name}_series", seriesOf(inside, start, end))
                   obj.put("avg_$name", round2(inside.map { it.second }.average()))
                   obj.put("max_$name", round2(inside.maxOf { it.second }))
               }
@@ -4927,22 +4933,18 @@ jobs:
 
                               var avgHr: Int? = null
                               var maxHr: Int? = null
-                              val hrSeriesArr = JSONArray()
+                              var hrSeriesArr = JSONArray()
                               if (granted.contains(HealthPermission.getReadPermission(HeartRateRecord::class)) && ex.endTime.isAfter(ex.startTime)) {
                                   try {
-                                      val hrResp = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, sessFilter))
+                                      val hrRead = readAllRecords(client, HeartRateRecord::class, sessFilter)
                                       // v1.0.32 — Nabız serisi yalnızca antrenmanı yazan kaynaktan (yoksa tümü); iki saat karışmaz.
-                                      val sameSrc = hrResp.records.filter { it.metadata.dataOrigin.packageName == ex.metadata.dataOrigin.packageName }
-                                      val hrRecs = if (sameSrc.isNotEmpty()) sameSrc else hrResp.records
+                                      val sameSrc = hrRead.filter { it.metadata.dataOrigin.packageName == ex.metadata.dataOrigin.packageName }
+                                      val hrRecs = if (sameSrc.isNotEmpty()) sameSrc else hrRead
                                       val allSamples = hrRecs.flatMap { it.samples }.sortedBy { it.time }
                                       if (allSamples.isNotEmpty()) {
                                           avgHr = allSamples.map { it.beatsPerMinute }.average().roundToInt()
                                           maxHr = allSamples.maxOf { it.beatsPerMinute }.toInt()
-                                          val step = maxOf(1, allSamples.size / 36)
-                                          for (idx in allSamples.indices step step) {
-                                              hrSeriesArr.put(allSamples[idx].beatsPerMinute)
-                                              if (hrSeriesArr.length() >= 36) break
-                                          }
+                                          hrSeriesArr = seriesOf(allSamples.map { it.time to it.beatsPerMinute.toDouble() }, ex.startTime, ex.endTime)
                                       }
                                   } catch (_: Throwable) {}
                               }
