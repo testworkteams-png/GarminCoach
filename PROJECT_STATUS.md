@@ -10,6 +10,11 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v584 · Garmin nabız ikazında en sakin aralık (25 Aralık; yerel `staging`, hiçbir yerde yayımlanmadı)** — `sw.js` → `vitalarc-shell-v584`, `app-updater.js` → `v584`. Bu iş için SQL, Edge ve APK gerekmez; aynı daldaki v583 Edge ve APK ister.
+  - **Neden:** Garmin dinlenik nabzı günlük tek sayı olarak gönderir, ölçüm saati yoktur.
+  - **Kural:** `fresh-health.js` `calmSpan`. `hr_2min` eğrisinde ortalamanın en düşük olduğu yarım saat bulunur (15 dilimin en az 12'si ölçülmüş olmalı, eşitlikte erken olan). İkaz kartında "En sakin aralık · hesaplanan" satırı ve "Neden?" altında açıklaması çıkar.
+  - **Kapsam:** yalnız Garmin hesabı ve son günün dinlenik nabız ikazı. 2 dakikalık eğri yoksa satır çıkmaz. Samsung, Fitbit, "Önceki ikazlar" ve telefon bildirimi değişmedi.
+  - **Doğrulama:** `tests/fresh-health.cjs`. Dört bozma denemesi yakalandı. İki temada, 320 ve 412 genişlikte bakıldı. Gerçek telefonda denenmedi.
 - **Yerel v583 · Samsung antrenmanında hız ve güç (25 Aralık; hiçbir yerde yayımlanmadı, canlı v580, beta v582)** — `sw.js` → `vitalarc-shell-v583`, `app-updater.js` → `v583`. SQL gerekmez. **Edge `garmin-coach-engine` ve yeni Android sürümü gerekir**, ikisi de ayrı onay ister. Sıra: web, Edge, APK. Eski sürümlerin her birleşimi bugünkü gibi çalışır.
   - **Android:** `READ_SPEED` ve `READ_POWER` izinleri, `SpeedRecord` ve `PowerRecord` okuması. Yalnız antrenmanı yazan uygulamanın örnekleri alınır, seans 60 eşit zaman dilimine bölünür (`putSeries`), ölçümsüz dilim `null` gider. Ortalama ve en yüksek ham örneklerden hesaplanır. Bu türlerde hiç kayıt yoksa seans başına istek atılmaz. Bağlantı kontrolü iki türü de sayar.
   - **Edge:** `hcSpeedPower` değerleri `activities.time_series` içine yazar: `speed_kmh`, `power_w` ve her birinin `_avg`, `_max` alanı. Eski APK ya da kapatılan izin kayıtlı değeri silmez.
@@ -1654,6 +1659,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **Yerel v584 · 25 Aralık 2026** — Garmin dinlenik nabız ikazında nabzın en sakin yarım saati, hesaplanan değer olarak. Yayımlanmadı.
 - **Yerel v583 · 25 Aralık 2026** — Samsung antrenmanlarında hız ve güç grafiği, ortalama güç. Yayımlanmadı, Edge ve yeni Android sürümü de gerekir.
 - **Beta v582 · 25 Aralık 2026** — Değeri olmayan ölçümde "Veri bekleniyor" yerine "Ölçüm ekle", "Bu saat göndermiyor" ya da "İzin kapalı". Canlıda değil.
 - **Beta v581 · 25 Aralık 2026** — Fitbit'te izin kapalıyken doğru neden, ölçülmeyen SpO₂ için "Normal" yazılmaması, kaynakta paket adı yerine marka adı. Canlıda değil.

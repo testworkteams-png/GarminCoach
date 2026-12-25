@@ -499,13 +499,28 @@ window.VitalArcHealthDetail = (() => {
     if (s.length>1) s.pop();
     return `<p><b>${e(METRIC[String(x.flag.metric).toUpperCase()][0])}</b> · ${e(s.join(" "))}</p>`;
   }
-  function alertBody(g) {
-    const text = ALERT_TEXT[g.key];
+  // Garmin dinlenik nabzın ölçüm saatini göndermez. Nabzın en düşük seyrettiği yarım saat günün eğrisinden bulunur.
+  // Yalnız 2 dakikalık eğri (hr_2min) kullanılır; eski günlerin seyrek dizisi yarım saati ayırmaya yetmez.
+  function calmSpan(day) {
+    const list = day?.raw_payload?.telemetry_extra?.hr_2min || [], size = 15;
+    let best = null;
+    for (let i=0; i+size<=list.length; i++) {
+      const known = list.slice(i,i+size).filter(v=>v>0);
+      if (known.length<12) continue;
+      const avg = mean(known);
+      if (!best || avg<best.avg) best = {avg,i};
+    }
+    if (!best) return "";
+    const clock = slot => String(Math.floor(slot/30)).padStart(2,"0")+":"+String(slot%30*2).padStart(2,"0");
+    return clock(best.i)+"–"+clock(best.i+size);
+  }
+  function alertBody(g,span) {
+    const text = ALERT_TEXT[g.key], isRhr = x => String(x.flag?.metric).toUpperCase()==="RHR";
     if (!text) return g.items.map(x=>`<p>${x.cardio?"":e(x.head)+" "}${e(x.body)}</p>`).join("");
     return (g.items.length>1?`<p class="fa-sub">${g.items.length} ölçüm kişisel sınırında veya dışında</p>`:"")+
-      g.items.map(x=>metricRow(x.flag)).join("")+
+      g.items.map(x=>metricRow(x.flag)+(span && isRhr(x) ? `<div class="fh-row"><span>En sakin aralık</span><strong>${e(span)} <small>hesaplanan</small></strong></div>` : "")).join("")+
       `<p class="fa-act">${e(text[g.crit?2:1])}</p>`+
-      `<details><summary>Neden?</summary>${g.items.map(why).join("")}</details>`;
+      `<details><summary>Neden?</summary>${g.items.map(x=>why(x)+(span && isRhr(x) ? "<p>Garmin dinlenik nabzın saatini göndermez. En sakin aralık, o günün şimdiye kadarki nabız kaydında ortalamanın en düşük olduğu yarım saattir.</p>" : "")).join("")}</details>`;
   }
   function alertTitle(g) {
     const first = g.items[0];
@@ -571,8 +586,9 @@ window.VitalArcHealthDetail = (() => {
     acknowledged(sig);
     const groups = groupAlertItems(items);
     if (completed && reviewed.size < groups.length) groups.forEach((_,i)=>reviewed.add(i));
+    const span = isHcAccount() ? "" : calmSpan(state.biometrics[0]);
     host.innerHTML = groups.map((g,i)=>`<section class="fm-card fa-card${g.crit?" is-crit":""}">`+
-      `<header class="fa-head"><b>${e(alertTitle(g))}</b><span>${g.crit?"Kritik":"Dikkat"}</span></header>`+alertBody(g)+
+      `<header class="fa-head"><b>${e(alertTitle(g))}</b><span>${g.crit?"Kritik":"Dikkat"}</span></header>`+alertBody(g,span)+
       `<button type="button" class="fr-item" data-ack="${i}">${reviewed.has(i)?"İncelendi · Geri al":"Anladım"}</button></section>`).join("");
     const previous = state.biometrics.slice(1).filter(day=>Array.isArray(day.red_flags) && day.red_flags.length);
     if (previous.length) host.insertAdjacentHTML("beforeend", renderPastAlerts(previous));
