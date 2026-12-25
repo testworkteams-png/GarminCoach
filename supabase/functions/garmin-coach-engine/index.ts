@@ -5117,11 +5117,16 @@ async function runDailyAnalysisForUser(
     const deepContext = buildDeepAthleteContext(mergedBios, ctxActs || [], activeSettings, muscleActs || []);
     const hrv7 = mergedBios.slice(0, 7).map((b: any) => Number(b.hrv_nightly_avg)).filter((n: number) => n > 0);
     const hrv7Avg = hrv7.length ? Math.round(hrv7.reduce((s: number, n: number) => s + n, 0) / hrv7.length) : null;
+    // Yalnız uyku puanı verilince YZ kısa geceyi övüyordu. Kısa gece: hedefin ya da 7 günlük ortalamanın en az 1 saat altı.
+    const sleepMin = Math.round(Number(bio.sleep_seconds) / 60);
+    const sleepGoalMin = Math.round((Number(activeSettings?.goals?.sleep_target_hours) || 7.5) * 60);
+    const shortNight = Math.max(sleepGoalMin, Number(deepContext.sleep_7d_avg_h || 0) * 60) - sleepMin >= 60;
+    const hourMin = (m: number) => `${Math.floor(m / 60)} sa ${m % 60} dk`;
 
     const byTxt = activeSettings?.birth_year ? ` (${activeSettings.birth_year} doğumlu)` : "";
     const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `kullanıcının${byTxt}`} kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
 Profil & Bağlam: ${athletePromptCtx}.
-Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100, Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.
+Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100 (süresi ${hourMin(sleepMin)}, hedefi ${hourMin(sleepGoalMin)}), Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.${shortNight ? " Dün gece kısa uyudu: hiçbir alanda uykuyu övme, uykuyu olumlu bir neden olarak yazma. Olumlu neden gerekiyorsa hazırlık, HRV, nabız ya da enerjiyi kullan. Planın türünü ve süresini yine hazırlık kuralına göre seç." : ""}
 ${coachHrvLine(bio.hrv_nightly_avg ?? null, hrv7Avg, activeSettings)}.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
 ${MUSCLE_PROMPT_RULE}
