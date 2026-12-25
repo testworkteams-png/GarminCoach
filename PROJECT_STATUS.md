@@ -52,7 +52,7 @@
   - **Kural:** düğme özet üretmez ve kayıt yazmaz. Bugünün hazır özeti varsa onu, yoksa ölçüm yorumu içermeyen örnek metni gönderir.
   - **Doğrulama:** `tests/daily-insight.cjs` isteğin tamamını sahte veritabanı ve sahte Firebase ile çalıştırır. Eski kodda canlıdaki hatayı üretir. Tip denetimi hatasız.
   - **Yayın:** kullanıcının açık onayı ve iki Mac onayıyla, `edge/test-bildirimi` dalından. Pages `51797010201`, VitalArc Tests `51797010208` ve Edge `51797405833` başarılı, sunucuda v46 doğrulandı. Canlı web v580 (57/57 dosya aynı), beta v587.
-  - **Bekleyen cihaz testi:** düğmeye gerçek telefonda basılmadı.
+  - **Cihaz testi:** sahip telefonunda düğmeye bir kez basıldı, bugünün hazır özeti bildirim olarak geldi ve uygulama gönderildiğini yazdı. Özet hazır değilken giden örnek metin telefonda denenmedi.
 - **Canlı Edge v45 · Günün özeti kısa geceyi övmüyor (25 Aralık, `ai-insights-engine`, `main` `2ebf21c`)** — web sürümü, SQL ve APK gerekmez.
   - **Kural:** ölçü sabah raporuyla aynı. Gece, hedefin ya da son 7 kaydın ortalamasının en az 1 saat altındaysa uykuyu övmemesi söylenir. Uyku hedefi de özete gider (`goals` iki ayar sorgusuna eklendi). Uyku süresi yoksa kural yazılmaz.
   - **HRV:** 14 günlük ortalamanın en az 4 ms altındaysa yüksek ya da iyi diye anlatmaması söylenir. Eşik hazır metnin kullandığı eşiktir.
