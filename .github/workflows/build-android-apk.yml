@@ -363,6 +363,8 @@ jobs:
               "android.permission.health.READ_VO2_MAX",
               "android.permission.health.READ_EXERCISE",
               "android.permission.health.READ_EXERCISE_ROUTES",
+              "android.permission.health.READ_SPEED",
+              "android.permission.health.READ_POWER",
               "android.permission.health.READ_DISTANCE",
               "android.permission.health.READ_ELEVATION_GAINED",
               "android.permission.health.READ_WEIGHT",
@@ -3194,11 +3196,13 @@ jobs:
           import androidx.health.connect.client.records.LeanBodyMassRecord
           import androidx.health.connect.client.records.MenstruationPeriodRecord
           import androidx.health.connect.client.records.OxygenSaturationRecord
+          import androidx.health.connect.client.records.PowerRecord
           import androidx.health.connect.client.records.Record
           import androidx.health.connect.client.records.RespiratoryRateRecord
           import androidx.health.connect.client.records.RestingHeartRateRecord
           import androidx.health.connect.client.records.SkinTemperatureRecord
           import androidx.health.connect.client.records.SleepSessionRecord
+          import androidx.health.connect.client.records.SpeedRecord
           import androidx.health.connect.client.records.StepsRecord
           import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
           import androidx.health.connect.client.records.Vo2MaxRecord
@@ -3311,6 +3315,8 @@ jobs:
                   HealthPermission.getReadPermission(Vo2MaxRecord::class),
                   HealthPermission.getReadPermission(ExerciseSessionRecord::class),
                   HealthPermission.getReadPermission(DistanceRecord::class),
+                  HealthPermission.getReadPermission(SpeedRecord::class),
+                  HealthPermission.getReadPermission(PowerRecord::class),
                   HealthPermission.getReadPermission(ElevationGainedRecord::class),
                   HealthPermission.getReadPermission(WeightRecord::class),
                   HealthPermission.getReadPermission(BodyFatRecord::class),
@@ -3491,7 +3497,9 @@ jobs:
                           "weight" to WeightRecord::class,
                           "body_fat" to BodyFatRecord::class,
                           "blood_pressure" to BloodPressureRecord::class,
-                          "menstruation" to MenstruationPeriodRecord::class
+                          "menstruation" to MenstruationPeriodRecord::class,
+                          "speed" to SpeedRecord::class,
+                          "power" to PowerRecord::class
                       ).filter { kinds.contains(it.first) }.map { HealthPermission.getReadPermission(it.second) }.toSet()
                       return try {
                           if (only.isNotEmpty()) launcher.launch(only)
@@ -3706,6 +3714,8 @@ jobs:
                           diagCheck(client, granted, "body_fat", BodyFatRecord::class, filter, types)
                           diagCheck(client, granted, "blood_pressure", BloodPressureRecord::class, filter, types)
                           diagCheck(client, granted, "menstruation", MenstruationPeriodRecord::class, filter, types)
+                          diagCheck(client, granted, "speed", SpeedRecord::class, filter, types)
+                          diagCheck(client, granted, "power", PowerRecord::class, filter, types)
                           if (requestable.contains(HealthPermission.getReadPermission(SkinTemperatureRecord::class))) {
                               diagCheck(client, granted, "skin_temp", SkinTemperatureRecord::class, filter, types)
                           }
@@ -4151,13 +4161,13 @@ jobs:
               // gibi sık yazılan türlerde son günler kesiliyordu. Sıra artan kalır (son kayıt kazanır alanları için), hız sınırı
               // için tür başına en çok MAX_READ_PAGES sayfa okunur; ara sayfada hata olursa o ana kadar okunanlar döner.
               private const val MAX_READ_PAGES = 20
-              private suspend fun <T : Record> readAllRecords(client: HealthConnectClient, type: KClass<T>, filter: TimeRangeFilter): List<T> {
+              private suspend fun <T : Record> readAllRecords(client: HealthConnectClient, type: KClass<T>, filter: TimeRangeFilter, origins: Set<DataOrigin> = emptySet()): List<T> {
                   val out = mutableListOf<T>()
                   var token: String? = null
                   var pages = 0
                   do {
                       val resp = try {
-                          client.readRecords(ReadRecordsRequest(type, filter, pageToken = token))
+                          client.readRecords(ReadRecordsRequest(type, filter, dataOriginFilter = origins, pageToken = token))
                       } catch (e: Throwable) {
                           if (pages == 0) throw e
                           break
@@ -4167,6 +4177,27 @@ jobs:
                       pages++
                   } while (!token.isNullOrEmpty() && pages < MAX_READ_PAGES)
                   return out
+              }
+
+              // Hız ve güç serisi: seans SERIES_POINTS eşit zaman dilimine bölünür, her dilimin ortalaması yazılır. Ölçüm olmayan
+              // dilim null kalır ki sonraki değerler zaman ekseninde kaymasın. Ortalama ve en yüksek ham örneklerden alınır.
+              private const val SERIES_POINTS = 60
+              private fun putSeries(obj: JSONObject, name: String, samples: List<Pair<Instant, Double>>, start: Instant, end: Instant) {
+                  val span = end.toEpochMilli() - start.toEpochMilli()
+                  val inside = samples.filter { it.second.isFinite() && it.first >= start && it.first <= end }
+                  if (span <= 0L || inside.size < 2) return
+                  val byBucket = inside.groupBy {
+                      ((it.first.toEpochMilli() - start.toEpochMilli()) * SERIES_POINTS / span).toInt().coerceIn(0, SERIES_POINTS - 1)
+                  }
+                  fun round2(v: Double) = (v * 100.0).roundToLong() / 100.0
+                  val arr = JSONArray()
+                  for (i in 0 until SERIES_POINTS) {
+                      val vals = byBucket[i]
+                      if (vals == null) arr.put(JSONObject.NULL) else arr.put(round2(vals.map { it.second }.average()))
+                  }
+                  obj.put("${name}_series", arr)
+                  obj.put("avg_$name", round2(inside.map { it.second }.average()))
+                  obj.put("max_$name", round2(inside.maxOf { it.second }))
               }
 
               suspend fun readHealthPayload(context: Context, daysBackRaw: Int): String {
@@ -4821,6 +4852,13 @@ jobs:
                               ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
                               ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST
                           )
+                          // Hız ve güç yazmayan saatte her seans için boşuna istek atılmaz (Health Connect'in okuma sınırı var).
+                          suspend fun <T : Record> hasAny(type: KClass<T>): Boolean =
+                              granted.contains(HealthPermission.getReadPermission(type)) && try {
+                                  client.readRecords(ReadRecordsRequest(type, sysFilter, pageSize = 1)).records.isNotEmpty()
+                              } catch (_: Throwable) { false }
+                          val hasSpeed = hasAny(SpeedRecord::class)
+                          val hasPower = hasAny(PowerRecord::class)
                           for (ex in exKept.sortedByDescending { it.startTime }.take(35)) {
                               val sessFilter = TimeRangeFilter.between(ex.startTime, ex.endTime)
                               val s0 = ex.startTime.epochSecond
@@ -4956,6 +4994,16 @@ jobs:
                               avgHr?.let { aObj.put("avg_hr", it) }
                               maxHr?.let { aObj.put("max_hr", it) }
                               if (hrSeriesArr.length() > 0) aObj.put("hr_series", hrSeriesArr)
+                              // Yalnız antrenmanı yazan uygulamanın örnekleri; iki saat karışmaz. Hız m/sn, güç watt.
+                              val exOrigin = setOf(ex.metadata.dataOrigin)
+                              if (hasSpeed) try {
+                                  putSeries(aObj, "speed", readAllRecords(client, SpeedRecord::class, sessFilter, exOrigin)
+                                      .flatMap { r -> r.samples.map { it.time to it.speed.inMetersPerSecond } }, ex.startTime, ex.endTime)
+                              } catch (_: Throwable) {}
+                              if (hasPower) try {
+                                  putSeries(aObj, "power", readAllRecords(client, PowerRecord::class, sessFilter, exOrigin)
+                                      .flatMap { r -> r.samples.map { it.time to it.power.inWatts } }, ex.startTime, ex.endTime)
+                              } catch (_: Throwable) {}
                               if (routeArr.length() > 0) aObj.put("route", routeArr)
                               actsJson.put(aObj)
                           }

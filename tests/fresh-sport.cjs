@@ -719,6 +719,33 @@ async function detail(page) {
     q("#wd-scrub").value = 5;
     q("#wd-scrub").dispatchEvent(new Event("input",{bubbles:true}));
     check(q("#wd-zones-note").textContent==="Tahmini · 20 dk" && q("#wd-when").textContent==="5 dk","Health Connect etiketleri");
+    check(!shown("wd-seg") && !q("#selected-act-kpis").textContent.includes("güç"),"hız ve güç yoksa seans eskisi gibi");
+    // Hız ve güç serisi nabızdan farklı uzunlukta: 60 dilim, ortada ölçümsüz bir ara ve bir duruş.
+    const slots = Array.from({length:60},(_,i)=>i), run = state.activities.find(a=>a.activity_id===711), bare = run.time_series;
+    run.time_series = {...bare,speed_kmh:slots.map(i=>i>20 && i<32 ? null : i===45 ? 0 : 5+i%5/10),speed_kmh_avg:5.1,speed_kmh_max:7.4,
+      power_w:slots.map(i=>i%10 ? 200+i : 0),power_w_avg:205,power_w_max:412};
+    const [km,sec] = [run.distance_meters,run.duration_seconds];
+    Object.assign(run,{distance_meters:5200,duration_seconds:3600});
+    selectActivity(711);
+    const tabs = all("#wd-seg button"), side = ()=>text("#wd-side"), pickAt = v=>{ q("#wd-scrub").value = v; q("#wd-scrub").dispatchEvent(new Event("input",{bubbles:true})); };
+    check(shown("wd-seg") && tabs.map(b=>b.textContent).join()==="Nabız,Hız,Güç","hız ve güç sekmeleri");
+    check(q("#selected-act-kpis").textContent.includes("Ortalama güç205 WEn yüksek 412 W"),"güç kutucuğu "+q("#selected-act-kpis").textContent);
+    pickAt(10);
+    tabs[1].click();
+    check(q("#wd-scrub").max==="59" && q("#wd-scrub").value==="30","sekme değişince seans içindeki yer korunur "+q("#wd-scrub").value);
+    pickAt(43);
+    check(q("#wd-now").textContent==="5,3 km/sa","hızda bir ondalık "+q("#wd-now").textContent);
+    pickAt(45);
+    check(q("#wd-now").textContent==="0 km/sa","duruş sıfır yazılır "+q("#wd-now").textContent);
+    q("#wd-series-note").click();
+    check(q("#wd-now").textContent==="5,2 km/sa" && side()==="En düşük 0 En yüksek 7,4","hız özeti "+q("#wd-now").textContent+" "+side());
+    check(q("#wd-area .wd-line").getAttribute("d").split("M").length===3,"ölçümsüz ara birleştirilmez");
+    check(all(".wd-y span").map(s=>s.textContent).every(v=>parseFloat(v)>=0) && all(".wd-y span").length>=3,"hız ekseni sıfırın altına inmez");
+    tabs[2].click();
+    check(q("#wd-now").textContent==="205 W" && side()==="En düşük 0 En yüksek 412","güç özeti "+q("#wd-now").textContent+" "+side());
+    tabs[0].click();
+    run.time_series = bare;
+    Object.assign(run,{distance_meters:km,duration_seconds:sec});
     selectActivity(712);
     check(q("#wd-insight").textContent==="Nabzın 14 atım yavaşladı" && !q("#selected-act-kpis").textContent.includes("Enerji") &&
       !["wk-zones-card","wk-te-band","wk-muscle-card","rehydration-section"].some(shown),"nefes seansı sade kalır");

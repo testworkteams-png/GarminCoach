@@ -200,7 +200,7 @@ window.VitalArcSport = (() => {
       box.innerHTML = can("muscle_analytics") ? records(acts) : card("Plus", "Kişisel rekorlar Plus ve Pro paketlerinde açılır.");
       return;
     }
-    const permBanner = '<div data-hc-perm="exercise,exercise_routes">' + (window.VitalArcHcDiag?.permRowHtml?.("exercise,exercise_routes") || "") + "</div>";
+    const permBanner = '<div data-hc-perm="exercise,speed,power,exercise_routes">' + (window.VitalArcHcDiag?.permRowHtml?.("exercise,speed,power,exercise_routes") || "") + "</div>";
     if (tab === "history") {
       const moving = acts.filter(isDailyMovement), on = section(moving,trained);
       const parts = !moving.length ? "" : `<div class="fs-part" role="group" aria-label="Kayıt türü">${[["workouts","Antrenmanlar",trained],["moves","Günlük hareket",moving]]
@@ -690,6 +690,8 @@ window.VitalArcSport = (() => {
     add("heart","Ortalama nabız",a.avg_hr>0 && whole(a.avg_hr," bpm"),mode==="mindful" ? often(x=>x.avg_hr,v=>whole(v," bpm")) :
       a.max_hr>0 ? "En yüksek "+whole(a.max_hr," bpm") : "");
     add("energy","Enerji",a.calories>0 && whole(a.calories," kcal"),often(x=>x.calories,v=>whole(v," kcal")));
+    const {power_w_avg:watts,power_w_max:peak} = a.time_series || {};
+    add("energy","Ortalama güç",watts>0 && whole(watts," W"),peak>0 ? "En yüksek "+whole(peak," W") : "");
     const heights = (a.time_series?.elevation_m||[]).filter(Number.isFinite);
     if (climb) add("bp","Tırmanış",whole(a.elevation_gain," m"),heights.length>1 ? "En yüksek nokta "+whole(Math.max(...heights)," m") : "");
     // Kadans adımın notunda yazılıyorsa ayrıca gösterilmez.
@@ -776,7 +778,13 @@ window.VitalArcSport = (() => {
       const v = a.time_series?.[key];
       return Array.isArray(v) ? v.map(x=>Number.isFinite(x) && x>low ? x : null) : [];
     };
-    const list = [{key:"hr",name:"Nabız",unit:"bpm",tone:"heart",values:pick("hr",0),average:a.avg_hr}];
+    const list = [{key:"hr",name:"Nabız",unit:"bpm",tone:"heart",values:pick("hr",0),average:a.avg_hr,top:a.max_hr}];
+    // Hız ve güçte sıfır gerçek ölçümdür (durma, pedal çevirmeme). Hızın ortalaması üstteki sayıyla aynı hesaptır.
+    const {speed_kmh_avg,speed_kmh_max,power_w_avg,power_w_max} = a.time_series || {};
+    if (mode==="cardio" && !/swim/.test(a.activity_type || ""))
+      list.push({key:"speed_kmh",name:"Hız",unit:"km/sa",tone:"accent",values:pick("speed_kmh",-1),top:speed_kmh_max,say:v=>num(Math.round(v*10)/10),
+        average:a.distance_meters>0 && a.duration_seconds>0 ? a.distance_meters/a.duration_seconds*3.6 : speed_kmh_avg});
+    list.push({key:"power_w",name:"Güç",unit:"W",tone:"energy",values:pick("power_w",-1),average:power_w_avg,top:power_w_max});
     if (mode==="cardio" || mode==="rowing")
       list.push({key:"cadence",name:"Kadans",unit:strokes(a),tone:"blue",values:pick("cadence",0),average:a.avg_cadence});
     if (mode==="cardio") {
@@ -798,10 +806,12 @@ window.VitalArcSport = (() => {
     return {at,text:i=>read && /dk$/.test(labels[i]) ? labels[i] : clock(at[i])};
   }
 
-  function axis(values,most) {
+  function axis(values,most,key) {
     let low = Math.min(...values), high = Math.max(...values);
-    if (high-low<10) [low,high] = [(low+high)/2-5,(low+high)/2+5];
-    const step = [5,10,20,25,50,100,200,250,500,1000].find(s=>Math.ceil(high/s)-Math.floor(low/s)<=most) || 2500;
+    const speed = key==="speed_kmh", span = speed ? 4 : 10;
+    if (high-low<span) [low,high] = [(low+high-span)/2,(low+high+span)/2];
+    if (low<0 && (speed || key==="power_w")) [low,high] = [0,high-low];
+    const step = [...(speed ? [1,2] : []),5,10,20,25,50,100,200,250,500,1000].find(s=>Math.ceil(high/s)-Math.floor(low/s)<=most) || 2500;
     const from = Math.floor(low/step)*step, to = Math.ceil(high/step)*step;
     return {from,to,lines:Array.from({length:(to-from)/step+1},(_,i)=>from+i*step)};
   }
@@ -831,7 +841,7 @@ window.VitalArcSport = (() => {
     const time = moments(a,n), low = Math.min(...real), high = Math.max(...real), rise = key==="elevation_m";
     // Saatin ortalaması örneklerle uyuşmuyorsa (tek ayak kadansı gibi) örneklerin ortalaması kullanılır.
     const average = rise ? null : Math.abs(item.average-mean(real))<=mean(real)*.15 ? item.average : mean(real);
-    const scale = axis(rise ? real : [...real,average],wide ? 6 : 3);
+    const scale = axis(rise ? real : [...real,average],wide ? 6 : 3,key);
     const x = i => Math.round(10000*i/(n-1))/100, y = v => Math.round(10000*(scale.to-v)/(scale.to-scale.from))/100;
     // Olağan örnek aralığının dört katını aşan boşluk birleştirilmez.
     const gap = 4*middle(found.slice(1).map((i,k)=>i-found[k])), runs = [];
@@ -842,7 +852,7 @@ window.VitalArcSport = (() => {
     const trace = run => "M"+run.map(i=>x(i)+" "+y(values[i])).join("L");
     const minutes = time.at[n-1]/60, step = [1,2,5,10,15,20,30,60,90,120,180,240].find(s=>minutes/s<=(wide ? 10 : 4.5)) || 480;
     const ticks = Array.from({length:Math.floor(minutes/step)+1},(_,k)=>k*step);
-    const top = key==="hr" && a.max_hr>0 ? a.max_hr : high;
+    const top = item.top>0 ? item.top : high;
     const [first,last] = ends(real), calm = getWorkoutSportMode(a)==="mindful";
     chart = {item,values,found,time,x,y,rest:wide ? list.filter(s=>s!==item) : [],
       idle:rise ? ["En yüksek nokta",high,[["En düşük",low],...(a.elevation_gain>=1 ? [["Tırmanış",a.elevation_gain]] : [])]] :
@@ -876,24 +886,24 @@ window.VitalArcSport = (() => {
 
   // Seçili anda öteki ölçümler. Yakınında ölçüm yoksa yazılmaz.
   function together(at) {
-    return chart.rest.flatMap(({name,unit,values})=>{
+    return chart.rest.flatMap(({name,unit,values,say = whole})=>{
       const i = Math.round(at/(chart.values.length-1)*(values.length-1));
       const v = [0,1,-1,2,-2].map(k=>values[i+k]).find(known);
-      return v==null ? [] : [[name,v,unit]];
+      return v==null ? [] : [[name,say(v),unit]];
     });
   }
 
   function scrub(i) {
-    const {item,values,found,time,x,y,idle,side} = chart, on = known(i), area = el("wd-area"), note = el("wd-series-note");
+    const {item,values,found,time,x,y,idle,side} = chart, say = item.say || whole, on = known(i), area = el("wd-area"), note = el("wd-series-note");
     view.at = i;
     note.disabled = !on;
     note.textContent = on ? "Seçimi kaldır" : "Grafikte gezin";
     const at = on ? found.reduce((best,k)=>Math.abs(k-i)<Math.abs(best-i) ? k : best) : 0;
-    const value = whole(on ? values[at] : idle[1]), title = on ? time.text(at) : idle[0];
+    const value = say(on ? values[at] : idle[1]), title = on ? time.text(at) : idle[0];
     el("wd-when").textContent = title;
     el("wd-now").innerHTML = value+"<small> "+item.unit+"</small>";
-    const beside = on && chart.rest.length ? together(at) : on ? side : idle[2];
-    el("wd-side").innerHTML = beside.map(([name,v,unit])=>`<span>${name} ${whole(v)}${unit ? " "+unit : ""}</span>`).join("");
+    const beside = on && chart.rest.length ? together(at) : (on ? side : idle[2]).map(([name,v])=>[name,say(v)]);
+    el("wd-side").innerHTML = beside.map(([name,v,unit])=>`<span>${name} ${v}${unit ? " "+unit : ""}</span>`).join("");
     el("wd-scrub").setAttribute("aria-valuetext",title+", "+value+" "+item.unit);
     area.classList.toggle("is-on",on);
     if (on) {
@@ -1559,6 +1569,9 @@ window.VitalArcSport = (() => {
       try { await setKind(a,val); } finally { kindBusy = false; }
     }
     if (fs==="metric" && a) {
+      // Ölçümlerin örnek sayısı farklı olabilir. Seçili an, seansın aynı noktasında kalır.
+      const next = series(a).find(s=>s.key===val);
+      if (known(view.at) && chart && next) view.at = Math.round(view.at/(chart.values.length-1)*(next.values.length-1));
       view.metric = val;
       live(a);
     }

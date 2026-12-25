@@ -48,12 +48,12 @@ const kindTest = async () => {
     const userId = "u", settings = {}, userMaxHr = 180; let syncedActivities = 0;
     const clampOptNum = v => v==null ? null : Number(v), normalizeRouteCoords = () => null, downsampleRoutePreview = () => null, buildMuscleHeatmapFromActivity = () => ({});
     const resolveHcActivityTypeAndName = t => ({type:t,name:"Yürüyüş"}), HC_WATCH_SOURCE_APPS = new Set(["com.fitbit.FitbitMobile"]);
-    ${src.slice(src.indexOf("function isHcAutoDetectedSession"),src.indexOf("// v90 — Aynı hareket birden çok"))}
+    ${src.slice(src.indexOf("function hcSpeedPower"),src.indexOf("// v90 — Aynı hareket birden çok"))}
     ${src.slice(src.indexOf("function hcSessionRank"),src.indexOf("function resolveHcActivityTypeAndName"))}
     async function go() { ${src.slice(src.indexOf("      const exActMap = new Map"),src.indexOf("      let syncedBody = 0;"))} }
   `)+"return go();");
   const start = "2025-01-01T10:00:00Z", walk = (id,minutes,app,comparison) => ({user_id:"u",activity_id:id,start_time_local:start,duration_seconds:minutes*60,source_app:app,recording_method:2,session_comparison:comparison,ai_post_workout_analysis:{}});
-  const feed = async (saved,id,minutes,app="com.fitbit.FitbitMobile") => {
+  const feed = async (saved,id,minutes,app="com.fitbit.FitbitMobile",more={}) => {
     const table = [saved];
     await sync({from:()=>{
       let found = table.slice(), drop = false, cols = null;
@@ -61,7 +61,7 @@ const kindTest = async () => {
         upsert:async r=>{const i=table.findIndex(x=>x.activity_id===r.activity_id);i<0?table.push(r):Object.assign(table[i],r);return {error:null};},
         then:done=>{if(drop) found.forEach(r=>table.splice(table.indexOf(r),1));return Promise.resolve({data:cols ? found.map(r=>Object.fromEntries(cols.map(c=>[c,r[c]]))) : found}).then(done);}};
       return q;
-    }},[{actId:id,startIso:start,raw:{activity_type:"walking",duration_seconds:minutes*60,recording_method:2,origin_app:app}}]);
+    }},[{actId:id,startIso:start,raw:{activity_type:"walking",duration_seconds:minutes*60,recording_method:2,origin_app:app,...more}}]);
     return table;
   };
   const mine = {water_ml:1,user_kind:"workout"}, fitbit = "com.fitbit.FitbitMobile";
@@ -74,6 +74,13 @@ const kindTest = async () => {
   }
   const plain = await feed(walk(1,30,fitbit,{water_ml:1}),1,45);
   assert.equal("user_kind" in plain[0].session_comparison,false,"düzeltilmemiş kayda işaret yazılmaz");
+  // Hız ve güç yazılır, bunları göndermeyen eşitleme (eski APK) kayıtlı değeri silmez.
+  const [ride] = await feed(walk(1,30,fitbit,null),1,30,fitbit,{speed_series:[2,null,3],avg_speed:2.5,max_speed:3.5,power_series:[150,0,210],avg_power:120,max_power:260});
+  const kept = {speed_kmh:[7.2,null,10.8],speed_kmh_avg:9,speed_kmh_max:12.6,power_w:[150,0,210],power_w_avg:120,power_w_max:260};
+  const saved = r => Object.fromEntries(Object.entries(r.time_series).filter(([k]) => /^(speed|power)/.test(k)));
+  assert.deepEqual(saved(ride),kept);
+  assert.deepEqual(saved((await feed(ride,1,30))[0]),kept);
+  assert.deepEqual(saved(plain[0]),{},"hız ve güç yoksa alan açılmaz");
 };
 const planSrc = src.slice(src.indexOf("const DAY_PLAN_KINDS"),src.indexOf("function yerelHaftalikProgramOlustur("));
 const {cleanDayPlan,recentWorkoutsForPlan} = new Function(stripTypeScriptTypes(planSrc)+"return {cleanDayPlan,recentWorkoutsForPlan};")();

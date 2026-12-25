@@ -23,6 +23,8 @@
     ["weight", "Kilo", "opt", null],
     ["body_fat", "Yağ oranı", "opt", null],
     ["menstruation", "Regl", "opt", null],
+    ["speed", "Antrenman hızı", "opt", null],
+    ["power", "Antrenman gücü", "opt", null],
     // Rota izni istek penceresinden verilemez. Sonda durur ki öncelik kartı öteki eksik izinlerin önünü kesmesin.
     ["exercise_routes", "Antrenman rotaları", "opt", null],
   ];
@@ -191,6 +193,8 @@
       if (!t) return;
       if (diag?.scope === "accessory" && !ACC.includes(key)) return;
       if (key === "menstruation" && !female && !(t.count > 0)) return;
+      // Hız ve gücü yazdığı bilinen tek uygulama Samsung Health. Ötekilerde veri görülmedikçe izin istenmez.
+      if ((key === "speed" || key === "power") && String(s.device_brand || "").toLowerCase() !== "samsung" && !(t.count > 0)) return;
       const srcs = Object.entries(t.origins || {})
         .sort((a, b) => b[1] - a[1])
         .map(([pkg, n]) => ({ pkg, name: appName(pkg), n }));
@@ -376,6 +380,8 @@
     resting_hr: "Toparlanma ve hazırlık hesabın için",
     steps: "Günlük hareketin ve adım hedeflerin için",
     exercise: "Antrenmanlarını ve yük dengeni görebilmemiz için",
+    speed: "Antrenmanda hızının ve gücünün nasıl değiştiğini gösterebilmemiz için",
+    power: "Antrenmanda gücünün nasıl değiştiğini gösterebilmemiz için",
     exercise_routes: "Açık alan yürüyüş, koşu ve bisiklet rotalarının haritasını gösterebilmemiz için",
     hrv: "Otonom dengeni ve stres yükünü izleyebilmemiz için",
     spo2: "Gece kan oksijenini izleyebilmemiz için",

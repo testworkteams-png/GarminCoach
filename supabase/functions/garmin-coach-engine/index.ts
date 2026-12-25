@@ -2345,6 +2345,25 @@ const HC_EN_TITLE_TR: Record<string, string> = {
   sport: "Spor",
 };
 
+// Health Connect antrenmanının hız (km/sa) ve güç (watt) serisi. Ölçüm olmayan dilim null kalır, zaman ekseni kaymaz. Ortalama
+// ve en yüksek değer APK'da ham örneklerden hesaplanır. Bu eşitlemede gelmeyen tür (eski APK, kapalı izin) kayıtlı hâliyle kalır.
+function hcSpeedPower(a: any, prev: any): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [name, key, unit, max] of [["speed", "speed_kmh", 3.6, 150], ["power", "power_w", 1, 3000]] as [string, string, number, number][]) {
+    const clean = (v: any) => {
+      const n = v == null || v === "" ? NaN : Number(v) * unit;
+      return n >= 0 && n <= max ? Math.round(n * 10) / 10 : null;
+    };
+    const values = Array.isArray(a?.[`${name}_series`]) ? a[`${name}_series`].slice(0, 240).map(clean) : [];
+    if (values.filter((v: number | null) => v != null && v > 0).length >= 2) {
+      Object.assign(out, { [key]: values, [`${key}_avg`]: clean(a[`avg_${name}`]), [`${key}_max`]: clean(a[`max_${name}`]) });
+    } else if (prev?.[key]) {
+      for (const k of [key, `${key}_avg`, `${key}_max`]) out[k] = prev[k] ?? null;
+    }
+  }
+  return out;
+}
+
 // v90 — Kullanıcının başlatmadığı (saat/telefonun kendiliğinden algıladığı) oturum mu?
 // Health Connect Metadata.recordingMethod: 1 kullanıcı başlattı, 2 otomatik, 3 elle girildi, 0/yok bilinmiyor.
 // Bilinmiyorsa (eski APK ya da kaynak uygulama yazmamış): yürüyüş otomatik sayılır — Fitbit, Samsung Health ve
@@ -9913,6 +9932,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
               elevation_m: [],
               cadence: [],
               route: mergedHcRoute,
+              ...hcSpeedPower(a, prevAct?.time_series),
             },
             route_preview:
               downsampleRoutePreview(mergedHcRoute) ||

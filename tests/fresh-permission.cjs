@@ -67,6 +67,7 @@ module.exports = async (page, owner) => {
       openProfileTab("workouts"); switchWorkoutSubTab("history");
       await phone(yeni,["exercise","exercise_routes"]); r.antrenman = tap("#fs-workouts "+row);
       await phone(yeni,["exercise_routes"]); r.rota = tap("#fs-workouts "+row);
+      await phone(yeni,["speed","power","exercise_routes"]); r.hizGuc = tap("#fs-workouts "+row);
       await phone(yeni,["blood_pressure"]);
       openMeasureDetail("bp"); r.tansiyon = tap(row); q("dialog[open]").close();
       // Garmin kullanan, tansiyon aleti ve tartısı bağlı kullanıcı: istek bugünküyle aynı.
@@ -86,9 +87,9 @@ module.exports = async (page, owner) => {
   },types);
   const ayni = {tumu:"tam liste",hicIzinYok:"tam liste",ayar:"tam liste",kurulum:"tam liste",garmin:"blood_pressure,body",
     vazgec:"Eksik izinler açılmadı. Android izin penceresini göstermediyse Health Connect ayarlarından elle aç."};
-  assert.deepEqual(out.eski,{...ayni,uyku:"tam liste",kart:"tam liste",kontrol:"tam liste",sonraki:"tam liste",rotaVeHrv:"tam liste",antrenman:"tam liste",rota:"tam liste",tansiyon:"tam liste"});
+  assert.deepEqual(out.eski,{...ayni,uyku:"tam liste",kart:"tam liste",kontrol:"tam liste",sonraki:"tam liste",rotaVeHrv:"tam liste",antrenman:"tam liste",rota:"tam liste",hizGuc:"tam liste",tansiyon:"tam liste"});
   assert.deepEqual(out.yeni,{...ayni,uyku:"only,sleep",kart:"only,sleep,menstruation",kontrol:"only,sleep",sonraki:"only,menstruation",rotaVeHrv:"only,hrv",
-    antrenman:"only,exercise",rota:"ayarlar",tansiyon:"only,blood_pressure"});
+    antrenman:"only,exercise",rota:"ayarlar",hizGuc:"only,speed,power",tansiyon:"only,blood_pressure"});
 
   // v581 — Fitbit'te izin kapalıysa neden izindir. Samsung'un yazmadığı ve Fitbit'te görülmeyen türler için izin istenmez.
   const fitbit = await page.evaluate(types => {
@@ -112,6 +113,13 @@ module.exports = async (page, owner) => {
     } finally { state.settings = saved.settings; state.biometrics = saved.bio; renderDashboard(); }
   },types);
   assert.deepEqual(fitbit.why,["perm,perm,perm,unsupported","unsupported,unsupported,unsupported,unsupported","unsupported,unsupported,unsupported,perm"]);
+  // Hız ve güç izni yalnız Samsung'da istenir. Eski APK'nın tanısında bu türler yoktur, satır çıkmaz.
+  const pace = await page.evaluate(types => {
+    const rows = (brand,has,count=0) => VitalArcHcDiag.analyze({scope:"full",types:Object.fromEntries(types.filter(k => has || !/^(speed|power)$/.test(k)).map(k =>
+      [k,/^(speed|power)$/.test(k) ? {granted:count>0,count} : {granted:true,count:3}]))},{device_brand:brand}).rows.filter(r => /^(speed|power)$/.test(r.key)).map(r => r.state).join();
+    return [rows("samsung",true),rows("fitbit",true),rows("samsung",false),rows("fitbit",true,4)];
+  },types);
+  assert.deepEqual(pace,["perm,perm","","","ok,ok"]);
   assert.match(fitbit.solunum,/^Solunum.*14,3 nefes\/dk/);
   assert.doesNotMatch(fitbit.solunum,/Normal|--/);
   assert.match(fitbit.oksijen,/^SpO₂.*%96 Normal/);
