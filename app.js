@@ -4914,6 +4914,16 @@ function computeActiveZoneMinutes(act) {
   return 0;
 }
 
+// v588 — Haftalık aktif dakika hedefinin tek ölçüsü: iki gün arasında (ikisi de dahil) nabzın yükseldiği süre, zihin seansları sayılmaz.
+function activeMinutes(from, to) {
+  return (state.activities || [])
+    .filter((a) => {
+      const d = getIstanbulIsoForDate(a.start_time_local);
+      return d >= from && d <= to && !isMindfulActivity(a.activity_type);
+    })
+    .reduce((t, a) => t + computeActiveZoneMinutes(a), 0);
+}
+
 function getIstanbulIsoForDate(isoStr) {
   if (!isoStr) return "";
   try {
@@ -6487,12 +6497,7 @@ window.__vaGoalData = () => {
   for (let w = 1; w <= 4; w++) {
     const from = shiftIsoDate(monday, -7 * w);
     const to = shiftIsoDate(from, 6);
-    const azm = (state.activities || [])
-      .filter((a) => {
-        const d = getIstanbulIsoForDate(a.start_time_local);
-        return d >= from && d <= to && !isMindfulActivity(a.activity_type);
-      })
-      .reduce((t, a) => t + computeActiveZoneMinutes(a), 0);
+    const azm = activeMinutes(from, to);
     const days = bio.filter((b) => b.log_date >= from && b.log_date <= to);
     const im = days.reduce((t, b) => t + Number(b.moderate_intensity_minutes || 0) + 2 * Number(b.vigorous_intensity_minutes || 0), 0);
     weeks.push({ from, to, min: Math.round(Math.max(azm, im)), worn: days.filter((b) => Number(b.steps) >= 500).length });
@@ -6651,15 +6656,9 @@ window.getTodayStepsData = () => {
         .filter((a) => a.source_app === "manual" && getIstanbulIsoForDate(a.start_time_local) === today && !isMindfulActivity(a.activity_type))
         .reduce((t, a) => t + Number(a.duration_seconds || 0), 0) / 60
     ),
-    // v282 — akıllı hedefte günlük antrenman dakikası: bu hafta pazartesiden düne kadarki antrenman süresi ve bugün dahil kalan gün
-    weekMinBefore: Math.round(
-      (state.activities || [])
-        .filter((a) => {
-          const d = getIstanbulIsoForDate(a.start_time_local);
-          return d >= getMondayOfWeekIso(today) && d < today && !isMindfulActivity(a.activity_type);
-        })
-        .reduce((t, a) => t + Number(a.duration_seconds || 0), 0) / 60
-    ),
+    // v282 — akıllı hedefte günlük antrenman dakikası: bu hafta pazartesiden düne kadarki aktif dakika ve bugün dahil kalan gün
+    weekMinBefore: activeMinutes(getMondayOfWeekIso(today), shiftIsoDate(today, -1)),
+    weekMin: activeMinutes(getMondayOfWeekIso(today), today),
     daysLeft: 7 - Math.round((Date.parse(today) - Date.parse(getMondayOfWeekIso(today))) / 86400000),
     bestWalk: state._bestWalk || null,
     wk: VitalArcSport.recovery(), // v563 — sıradaki kuvvet bölgesi (bestRot)

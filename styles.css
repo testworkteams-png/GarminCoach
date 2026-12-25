@@ -15783,7 +15783,7 @@ body.va-ob-open { overflow: hidden; }
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 2px 12px;
+  padding: 2px 8px 2px 12px;
   border: 0;
   border-left: 1px solid var(--border);
   background: none;
@@ -15795,8 +15795,8 @@ body.va-ob-open { overflow: hidden; }
 }
 .va-goal-tile:first-child { border-left: 0; padding-left: 0; }
 .va-goal-lbl { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.va-goal-val { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--text); }
-.va-goal-sub { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-goal-val { font-family: var(--font-display); font-size: min(24px, 6.2vw); font-weight: 600; line-height: 1.1; color: var(--text); }
+.va-goal-sub { font-size: 11px; color: var(--text-secondary); text-wrap: balance; }
 .va-goal-tile.is-warn .va-goal-val { color: var(--accent); font-size: 18px; }
 
 /* Faz 4 (v205) — 14. gün hedef memnuniyeti */

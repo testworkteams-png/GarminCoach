@@ -226,8 +226,9 @@
   // Plan bitince: haftaya katkı (seri ya da kaçan gün gösterilmez)
   function doneNote(D) {
     const goal = window.getUserGoals?.().activeMin || 150;
-    const pct = Math.round((((D.weekMinBefore || 0) + (D.activityMinToday || 0)) / goal) * 100);
-    return (pct >= 100 ? "Haftalık hedefin tamam" : `Haftalık hedef %${pct}`) + (D.weekDays >= 2 ? ` · ${D.weekDays}. gün` : "");
+    const pct = Math.round(((D.weekMin || 0) / goal) * 100);
+    // v588 — hafif yürüyüş nabzı yükseltmeyebilir: planını bitirene "%0" yazılmaz
+    return [pct >= 100 ? "Haftalık hedefin tamam" : pct ? `Haftalık hedef %${pct}` : "", D.weekDays >= 2 ? `${D.weekDays}. gün` : ""].filter(Boolean).join(" · ");
   }
 
   // ---- Takipler (v528) ----

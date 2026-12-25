@@ -1,4 +1,5 @@
 // Yalnız örnek oturum. Bildirim ve kayıt işlemleri bellekte sınanır.
+const fs = require("node:fs");
 module.exports = async page => {
   await page.evaluate(async()=>{
     const check = (v,msg)=>{if(!v) throw Error(msg);};
@@ -336,6 +337,9 @@ module.exports = async page => {
     if(!(at.width>0) || at.width!==at.height || !hit(-21) || !hit(21)) throw Error("İlaç işaret dairesi "+at.width+"×"+at.height);
     const gap = document.querySelector("#med-manage-acc").getBoundingClientRect().top-document.querySelector("#med-card").getBoundingClientRect().bottom;
     if(!(gap>=8)) throw Error("İlaç kartları yapışık "+gap);
+    // v588 — Gün kutusunda gün adı üstte, sayısı altta. "Cum 25" kendiliğinden kırılıp öteki günlerden ayrı durmaz.
+    const strip = [...document.querySelectorAll("#med-week-strip .med-day")];
+    if(strip.length!==7 || strip.some(d=>{const [name,num]=[...d.querySelectorAll("span")].map(s=>s.getBoundingClientRect()); return !num || !name.height || num.top<name.bottom || !/^\S+ \d+/.test(d.textContent);})) throw Error("Gün kutusu "+strip[0]?.outerHTML);
     // v585 — Tahlil › Klinik özet: yenile düğmesi kare, kartın sağ kenarına yapışmaz.
     openHealthSection("labs");
     const lab = document.querySelector("#lab-ai-box"), wasHidden = lab.classList.contains("hidden");
@@ -345,6 +349,44 @@ module.exports = async page => {
     if(!(redo.width>0) || redo.width!==redo.height || !(card.right-redo.right>=12)) throw Error("Klinik özet düğmesi "+redo.width+"×"+redo.height+", boşluk "+(card.right-redo.right));
     GarminMeds.reset();
   });
+  // v588 — Birleşik klinik özet, ilaç listesi ya da raporlar değişince Tahlil açıldığında bir kez yenilenir.
+  // Kayıtlı iz sunucunun kendi satırıyla kurulur: sunucu izi değiştirirse bu test de kırılır.
+  const line = fs.readFileSync("supabase/functions/parse-lab-report/index.ts","utf8").match(/const fingerprint = (`.*`);/)[1].replaceAll(": any","");
+  const print = new Function("reportIds","results","activeMeds","return "+line);
+  const vitamin = {id:"v",name:"Örnek vitamin",dose:"1 tablet",times:["09:00"],active:true}, drop = {id:"d",name:"Damla",dose:null,times:["10:00"],active:true}, off = {id:"k",name:"Kapalı",dose:null,times:["11:00"],active:false};
+  await page.evaluate(async({vitamin,drop,off,old})=>{
+    const uid = state.auth.userId, saved = [readHealthRows,VitalArcPlan.can,window.fetch], calls = [];
+    const report = (id,date) => ({id,user_id:uid,report_date:date,created_at:date,lab_name:null}), reports = [report("b2","2025-02-01"),report("a1","2025-01-01")];
+    const meds = [vitamin,off], q = s=>document.querySelector(s), text = ()=>q("#lab-ai-text").textContent, wait = ()=>new Promise(r=>setTimeout(r,20));
+    let row = {fingerprint:old,summary:"Kayıtlı özet"}, reply = {ok:true,summary:"Yenilenen özet"}, during;
+    const db = {auth:{getSession:async()=>({data:null})},from(table){return {select(){return this;},eq(){return this;},order(){return this;},gte(){return this;},
+      limit(){return {data:table==="medications" ? meds.map(m=>({...m})) : []};},maybeSingle(){return {data:row};}};}};
+    const visit = async()=>{ openHealthSection("meds"); openHealthSection("labs"); await wait(); };
+    const check = (n,shown,name)=>{ if (calls.length!==n || text()!==shown) throw Error("Klinik özet · "+name+": "+calls.length+" istek, "+text()); };
+    try {
+      VitalArcPlan.can = ()=>true;
+      readHealthRows = async table=>table==="lab_reports" ? reports.map(r=>({...r})) : [{id:"r1",report_id:"a1",user_id:uid,test_name:"Ferritin",value:50,unit:"ng/mL",ref_low:30,ref_high:400}];
+      window.fetch = async(url,opt)=>{ if (!String(url).includes("parse-lab-report")) throw Error("Beklenmeyen istek "+url); calls.push(JSON.parse(opt.body)); during = text(); return {ok:reply.ok,json:async()=>reply}; };
+      await GarminMeds.initForUser(state.auth,db); await GarminLabs.initForUser(state.auth,db); await visit();
+      check(0,"Kayıtlı özet","liste aynıyken istek gitmez");
+      meds.push(drop); await GarminMeds.refresh(); await wait();
+      check(0,"Kayıtlı özet","ilaç kaydetmek istek göndermez");
+      await visit(); check(1,"Yenilenen özet","ilaç eklenince");
+      if (JSON.stringify(calls[0])!=='{"action":"analyzeSummary","report_id":null,"force":false}' || !during.startsWith("Tahliller yorumlanıyor")) throw Error("Klinik özet isteği "+JSON.stringify(calls[0])+" "+during);
+      await visit(); check(1,"Yenilenen özet","ikinci açılışta istek gitmez");
+      const change = async(list,answer)=>{ meds.splice(0,9,...list,off); reply = answer; await GarminMeds.refresh(); await visit(); };
+      await change([vitamin],{ok:true,summary:"Damlasız özet"}); check(2,"Damlasız özet","ilaç silinince");
+      await change([drop,vitamin],{ok:true,summary:"Damlalı özet"}); check(3,"Damlalı özet","aynı ilaç geri gelince");
+      await change([drop],{ok:false,error:"Örnek hata"}); check(4,"Damlalı özet","hata eski metni silmez");
+      await visit(); check(4,"Damlalı özet","hatadan sonra yinelenmez");
+      // Rapor eklendi: sunucudaki satır hâlâ eski raporların özeti. Kayıt sunucuda güncelse yanıt izsiz gelir.
+      reports.unshift(report("c3","2025-03-01")); reply = {ok:true,summary:"Üç raporun özeti",cached:true};
+      await GarminLabs.refresh(); await wait(); check(5,"Üç raporun özeti","yeni rapor");
+      await visit(); check(5,"Üç raporun özeti","sunucudaki kayıt güncelse yinelenmez");
+      row = {fingerprint:"eski",summary:"Kayıtlı özet"}; GarminMeds.reset();
+      await GarminLabs.refresh(); await wait(); check(5,"Kayıtlı özet","ilaçlar okunamadıysa istek gitmez");
+    } finally { [readHealthRows,VitalArcPlan.can,window.fetch] = saved; GarminMeds.reset(); GarminLabs.reset(); }
+  },{vitamin,drop,off,old:print(["b2","a1"],Array(7),[vitamin])});
   await page.evaluate(async()=>{
     const saved = [VitalArcFresh.active,VitalArcAccessory.connected,VitalArcPlan.can,window.GarminNativeNotif];
     let settingRow = null, scheduled = [], cancelled = 0;

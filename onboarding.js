@@ -390,13 +390,15 @@
     }
     for (const g of prof.goals || []) {
       if (g === "running") {
-        const km = weekActs(state, /run/i).reduce((a, x) => a + (Number(x.distance_meters) || 0), 0) / 1000;
-        tiles.push({ lbl: "Koşu · bu hafta", val: `${arNum(km, 1)} km`, sub: "Antrenman sekmesi", go: "tab:workouts" });
+        const runs = weekActs(state, /run/i);
+        const km = runs.reduce((a, x) => a + (Number(x.distance_meters) || 0), 0) / 1000;
+        tiles.push({ lbl: "Koşu · bu hafta", val: `${arNum(km, 1)} km`, sub: runs.length ? `${runs.length} koşu` : "Henüz koşu yok", go: "tab:workouts" });
       } else if (g === "fitness") {
-        const min = Math.round(weekActs(state).reduce((a, x) => a + (Number(x.duration_seconds) || 0), 0) / 60);
+        const today = getIstanbulTodayIso();
+        const min = activeMinutes(getMondayOfWeekIso(today), today);
         const goalMin = window.getUserGoals?.().activeMin || 150;
         const chgA = window.getUserGoals?.().changes?.active;
-        tiles.push({ lbl: "Aktif süre · bu hafta", val: `${min} dk`, sub: `Hedef ${chgA > 0 ? "↑ " : chgA < 0 ? "↓ " : ""}${goalMin} dk · %${Math.min(100, Math.round((min / goalMin) * 100))}`, go: "tab:workouts" });
+        tiles.push({ lbl: "Aktif dakika", val: `${min} dk`, sub: `Haftalık hedef ${chgA > 0 ? "↑ " : chgA < 0 ? "↓ " : ""}${goalMin} dk · %${Math.min(100, Math.round((min / goalMin) * 100))}`, go: "tab:workouts" });
       } else if (g === "weight") {
         const w = Number(s.weight_kg);
         const goalW = window.getUserGoals?.().weightKg;
@@ -544,7 +546,7 @@
             (t) => `<button type="button" class="va-goal-tile${t.warn ? " is-warn" : ""}" data-ob-go="${esc(t.go)}">
               <span class="va-goal-lbl">${esc(t.lbl)}</span>
               <strong class="va-goal-val">${esc(t.val)}</strong>
-              <span class="va-goal-sub">${esc(t.sub)}</span>
+              <span class="va-goal-sub">${esc(t.sub).replaceAll(" · ", "&nbsp;· ")}</span>
             </button>`
           )
           .join("")}

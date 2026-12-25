@@ -118,4 +118,48 @@ module.exports = async (page, owner) => {
   assert.equal(out.staleGoal[0],20);
   assert.ok(out.sent,"yenilenen hedef sunucuya işaretiyle gider");
   assert.deepEqual(out.night,["Dinlen","none",true,false,true]);
+
+  // v588 — Haftalık hedef her yerde aynı sayı: nabzın yükseldiği dakika. Nabzı yükseltmeyen yürüyüş ve zihin seansları sayılmaz.
+  await page.setViewportSize({width:320,height:844});
+  const week = await page.evaluate(() => {
+    const saved = [state.activities,state.biometrics,state.settings,state.workoutViewMode,state.workoutSubTab,getIstanbulTodayIso,Date.now], key = "va_plan:"+state.auth.userId;
+    const today = getIstanbulTodayIso(), zones = [{zone:"Z1",seconds:180},{zone:"Z2",seconds:960},{zone:"Z3",seconds:660}];
+    const act = (id,activity_type,start,min,more) => ({activity_id:id,activity_type,start_time_local:start+":00+03:00",duration_seconds:min*60,distance_meters:5000,source_app:"garmin",...more});
+    const card = document.querySelector("#home-goal-card"), res = {};
+    const tiles = goals => {
+      VitalArcOnboarding.renderGoalCard({goals,survey:{tracking:["meds"]}},state.settings,state);
+      return [...card.querySelectorAll(".va-goal-tile")].map(t => [...t.children].map(e => e.textContent.replace(/\u00a0/g," ")));
+    };
+    try {
+      state.settings = {...state.settings,weight_kg:82.4,goals:{smart:true,active_week_min:200,weight_kg:79}};
+      state.biometrics = [{log_date:today,readiness_score:88,steps:1000,raw_payload:{}}];
+      state.activities = [act(1,"running",today+"T00:20",30,{hr_zones:zones}),act(2,"walking",today+"T00:10",40,{avg_hr:95}),act(3,"yoga",today+"T00:05",30,{hr_zones:zones,avg_hr:120})];
+      window.openProfileTab("dashboard");
+      res.tiles = tiles(["fitness","running"]);
+      res.cut = [["fitness","running"],["running","weight"],["weight","fitness"]].flatMap(g => { tiles(g); return [...card.querySelectorAll(".va-goal-sub")]; })
+        .filter(e => e.isConnected && (!e.offsetWidth || e.scrollWidth>e.clientWidth)).map(e => e.textContent);
+      state.activities = []; res.none = tiles(["running"])[0];
+      // Çarşamba: pazar gecesi önceki haftadır, bugünkü seans yalnız haftanın toplamına girer.
+      getIstanbulTodayIso = () => "2025-01-08"; Date.now = () => Date.parse("2025-01-08T12:30:00+03:00"); localStorage.removeItem(key);
+      state.biometrics[0].log_date = "2025-01-08";
+      state.activities = [act(1,"running","2025-01-06T08:00",30,{hr_zones:zones}),act(2,"walking","2025-01-07T18:00",40,{avg_hr:95}),act(3,"yoga","2025-01-07T20:40",30,{hr_zones:zones}),act(4,"running","2025-01-05T23:50",40,{avg_hr:150})];
+      VitalArcTodaySteps.goal(); res.why = JSON.parse(localStorage.getItem(key)).why;
+      state.activities.unshift(act(5,"cycling","2025-01-08T07:00",20,{avg_hr:130}));
+      const D = getTodayStepsData(); res.data = [D.weekMinBefore,D.weekMin];
+      res.home = tiles(["fitness"])[0][1];
+      state.workoutViewMode = "list"; state.workoutSubTab = "overview"; window.openProfileTab("workouts"); renderWorkouts();
+      res.sport = document.querySelector("#fs-workouts .fs-wk-goal b").textContent;
+    } finally {
+      [state.activities,state.biometrics,state.settings,state.workoutViewMode,state.workoutSubTab,getIstanbulTodayIso,Date.now] = saved; localStorage.removeItem(key);
+      window.openProfileTab("dashboard"); renderDashboard();
+    }
+    return res;
+  });
+  await page.setViewportSize({width:390,height:844});
+  assert.deepEqual(week.tiles.slice(0,2),[["Aktif dakika","27 dk","Haftalık hedef 200 dk · %14"],["Koşu · bu hafta","5,0 km","1 koşu"]]);
+  assert.deepEqual(week.none.slice(1),["0,0 km","Henüz koşu yok"]);
+  assert.deepEqual(week.cut,[],"kesilen yazı");
+  assert.match(week.why,/^Düne kadar 27 \/ 200 dk · 5 gün/);
+  assert.deepEqual(week.data,[27,47]);
+  assert.deepEqual([week.home,week.sport],["47 dk","47"],"Bugün ile Antrenman aynı");
 };

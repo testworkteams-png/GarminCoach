@@ -420,6 +420,7 @@
     document.getElementById("health-panel-cycle")?.classList.toggle("hidden", clean !== "cycle");
     if (clean === "cycle") window.GarminCycle?.renderHealthPanel?.();
     if (clean === "overview") window.VitalArcHealthHub?.render?.();
+    if (clean === "labs") ensureAiSummary(false);
   }
 
   function toggleLabAiExpand() {
@@ -667,6 +668,14 @@
     window.VitalArcPlan?.applyUiLocks?.();
   }
 
+  // v588 — Sunucu birleşik özeti raporların ve kullanılan ilaçların iziyle saklar (parse-lab-report › fingerprint).
+  // Aynı iz burada da kurulur: ilaç listesi ya da raporlar değiştiyse kayıtlı özet eskidir. İlaçlar okunamadıysa boş döner.
+  function overviewPrint() {
+    if (!window.GarminMeds?.loaded()) return "";
+    const ids = st.reports.slice(0, 30).map((r) => r.id).sort().join(",");
+    return `${ids}::${window.GarminMeds.activeMeds().map((m) => `${m.name}:${m.dose || ""}`).sort().join(",")}`;
+  }
+
   async function ensureAiSummary(force) {
     if (!st.auth?.authenticated || !st.reports.length) return;
     if (window.VitalArcPlan && !window.VitalArcPlan.can("lab_ocr_ai")) {
@@ -677,11 +686,13 @@
     if (st.aiLoading && st.aiLoadingTarget === scopeKey && !force) return;
     const isAll = scopeKey === "all";
     const rp = isAll ? null : st.reports.find((r) => r.id === scopeKey);
-    const hasCached = isAll ? Boolean(st.overviewAi?.summary) : Boolean(rp?.ai_summary);
-    if (!force && (hasCached || st.aiAttemptedKeys.has(scopeKey))) return;
+    const print = isAll ? overviewPrint() : "";
+    const isCurrent = !print || String(st.overviewAi?.fingerprint).replace(/#\d+/, "") === print;
+    const hasCached = isAll ? Boolean(st.overviewAi?.summary) && isCurrent : Boolean(rp?.ai_summary);
+    if (!force && (hasCached || st.aiAttemptedKeys.has(scopeKey + print))) return;
 
     const reqSeq = ++st.aiRequestSeq;
-    st.aiAttemptedKeys.add(scopeKey);
+    st.aiAttemptedKeys.add(scopeKey + print);
     st.aiLoading = true;
     st.aiLoadingTarget = scopeKey;
     st.aiError = null;
@@ -698,10 +709,11 @@
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) throw new Error(json.error || "AI yorumu alınamadı.");
       if (isAll) {
-        st.overviewAi = { summary: json.summary, fingerprint: json.fingerprint || "" };
+        st.overviewAi = { summary: json.summary, fingerprint: print };
       } else if (rp) {
         rp.ai_summary = json.summary;
       }
+      st.aiAttemptedKeys.delete(scopeKey + print); // yalnız yanıt alınamayan içerik yeniden sorulmaz
       if (force) toast("Klinik özet güncellendi.");
     } catch (err) {
       if (st.aiRequestSeq === reqSeq) st.aiError = err?.message || "AI yorumu alınamadı";

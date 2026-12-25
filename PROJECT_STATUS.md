@@ -10,6 +10,14 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Beta v588 · Haftalık hedef tek sayı, Klinik özet ilaçlarla yenileniyor (25 Aralık, yalnız beta; canlı v580)** — `sw.js` → `vitalarc-shell-v588`, `app-updater.js` → `v588`. v585 telefon turundaki dört kusur. SQL, Edge ve APK gerekmez.
+  - **Haftalık hedef:** ölçü her yerde nabzın yükseldiği dakikadır, zihin seansları sayılmaz (`app.js` `activeMinutes`). Bugün › Hedeflerin kutusu, "Planın tamam" satırı ve akıllı hedefin "Düne kadar" satırı Antrenman ile aynı sayıyı yazar. Kutunun adı da oradaki gibi "Aktif dakika" oldu. Hafta toplamı 0 ise "Planın tamam" satırı yüzde yazmaz.
+  - **Etki:** akıllı hedef açıksa günlük antrenman süresi biraz uzayabilir, çünkü haftadan kalan süre artık aktif dakikayla hesaplanır. Sınırlar aynı: en çok 60 dk, alışılmış sürenin en çok 10 dk üstü, hafif günde en çok 20 dk.
+  - **Klinik özet:** `lab-reports.js` `overviewPrint`. Kayıtlı birleşik özet, sunucunun sakladığı izle (raporlar ve kullanılan ilaçlar) karşılaştırılır. İz değiştiyse uygulama ya da Tahlil açılınca bir kez yenilenir, değişmediyse istek gitmez. Yeni rapordan sonra eski özetin kalması da düzeldi. Yanıt gelmezse eski metin kalır. İzin biçimi `parse-lab-report` ile aynı olmalı, test sunucunun satırını okuyarak denetler.
+  - **Hedef kutuları:** alt yazı kesilmez, gerekirse iki satıra iner. Koşu kutusu "Antrenman sekmesi" yerine koşu sayısını ya da "Henüz koşu yok" yazar. Rakam dar ekranda biraz küçülür. Altı genişlikte ölçüldü (320–412 piksel).
+  - **İlaç günleri:** gün adı üstte, sayısı altta.
+  - **Doğrulama:** `tests/fresh-goal.cjs`, `tests/fresh-health.cjs`, `tests/fresh.cjs`. Yeni testler eski kodda kaldı, 22 bozma denemesi yakalandı.
+  - **Değiştirilmedi:** ilaç günlerinde yüzde "50%" biçiminde yazılıyor, Türkçe yazımı "%50".
 - **Beta v587 · Raporlarda tek ölçü (25 Aralık, `staging` `2f55b32`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v587`, `app-updater.js` → `v587`. v586 telefon turundaki beş kusurun web tarafı. SQL, Edge ve APK gerekmez.
   - **Her zamanki değer:** `app.js` `usualValue`, önceki 14 günün ortancasıdır ve en az 3 kayıt ister. Sabah raporu, uyku, HRV ve dinlenik nabzın Gün görünümü ile Bugün halkasının ekran okuyucu metni aynı farkı söyler. Dönem görünümünde cümle ortalamayı adıyla yazar ("7 günlük ortalamandan").
   - **Yapay zekâ gerekçesi:** rapor ve ölçüm ekranındaki "Bugün" satırı, plan yapay zekâdan geldiyse gerekçesini yazmaz (`today-steps.js` `fact`). Bugün ve Antrenman ekranı yazmayı sürdürür.
@@ -42,7 +50,7 @@
   - **Doğrulama:** `tests/fresh-health.cjs`. Yeni test eski kodda kırıldı, beş bozma denemesi yakalandı. İki temada, 320 ve 390 genişlikte bakıldı.
   - **Sahip telefonunda v584 kontrolü (Garmin, Android v1.0.80):** dört sekmede ve alt sekmelerde bozuk ya da eksik metin yok. Antrenman ayrıntısı, harita, grafik ve "Günlük harekete taşı" satırı düzgün. Hatırlatma zamanında çıktı, sonraki kuruldu. "En sakin aralık" satırı henüz görülmedi. v581–v583'ün Samsung ve Fitbit kısımları bu hesapta görünmez.
   - **Beta yayını:** kullanıcının açık isteğiyle yalnız betaya gönderildi. Pages `51785737078` ve VitalArc Tests `51785737071` başarılı. Betadaki 61 ve canlıdaki 61 dosya kaynak dallarıyla aynı. İki ekran sahip telefonunda v585 ile düzgün görüldü. Canlı web, Edge ve APK değişmedi. Dala yayımlanmamış sunucu ve Android kodu da gitti (`a36bea5`, `1c76dd1`), hiçbiri kurulmadı.
-  - **Telefon turu (v585, dört sekme, alt sekmeler ve bir antrenman ayrıntısı):** bozuk metin yok. Dört eski kusur bulundu, hepsi canlıda da var ve **açık**. Dördü de yalnız web değişikliği ister:
+  - **Telefon turu (v585, dört sekme, alt sekmeler ve bir antrenman ayrıntısı):** bozuk metin yok. Dört eski kusur bulundu, hepsi canlıda da var. Dördü de v588'de düzeldi:
     - Tahlil › Klinik özet (birleşik) ilaç listesi değişince yenilenmiyor, ilaç kaydı varken "ilaç kullanımı yok" diyebiliyor. `lab-reports.js` `ensureAiSummary`, kayıtlı metin varken sunucuya hiç sormuyor. `parse-lab-report` ilaç değişimini `fingerprint` ile zaten yakalıyor.
     - Haftalık hareket hedefinde iki farklı sayı var. Bugün › Hedeflerin (`onboarding.js` `goalTiles`) zihin seansları dahil toplam süreyi, Antrenman (`fresh-sport.js` `week().active`) nabzın yükseldiği dakikayı aynı hedefe bölüyor.
     - İlaçlar'daki gün kutusunda geniş gün adı ("Cum 25") iki satıra kırılıyor (`health-meds.js`).
@@ -1720,7 +1728,9 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
-- **Yerel · 25 Aralık 2026** — Sabah raporu dün gecenin uyku süresini biliyor, kısa geceyi övmüyor. Yayımlanmadı, Edge gerekir.
+- **Beta v588 · 25 Aralık 2026** — Haftalık hareket hedefi her ekranda aynı sayı, ilaç ya da rapor değişince yenilenen "Klinik özet", kesilmeyen hedef kutuları, aynı düzende ilaç günleri. Canlıda değil.
+- **Beta v587 · 25 Aralık 2026** — Raporda ve ölçümde aynı fark, haftalık raporun hedefleri dar ekrana sığıyor. Canlıda değil.
+- **Beta v586 · 25 Aralık 2026** — Gün, Hafta, Ay ve Yıl raporları aynı düzende, ölçülmeyen değere "Normal" yazılmıyor. Canlıda değil.
 - **Beta v585 · 25 Aralık 2026** — İlaçlar ekranında yuvarlak işaret dairesi ve kartlar arasında boşluk, Tahlil'de "Klinik özet" kartının sağ boşluğu. Canlıda değil.
 - **Yerel · 25 Aralık 2026** — Samsung ve Fitbit antrenmanında nabız grafiği ve bölgeleri seansın tamamını kapsar. Yayımlanmadı, Edge ve yeni Android sürümü gerekir.
 - **Beta v584 · 25 Aralık 2026** — Garmin dinlenik nabız ikazında nabzın en sakin yarım saati, hesaplanan değer olarak. Canlıda değil.

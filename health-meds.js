@@ -288,7 +288,7 @@
       const wd = TR_WEEKDAY_FMT.format(d);
       const numDay = d.getDate();
       const valTxt = isFuture ? (p ? `${p} doz` : "–") : (pct === null ? "–" : `${pct}%`);
-      return `<button type="button" class="med-day ${cls} ${selCls}" data-med-action="select-date" data-med-date="${esc(ds)}" title="${fmtDateTr(ds)}: ${t}/${p}"><span>${esc(wd)} ${numDay}</span><b>${valTxt}</b></button>`;
+      return `<button type="button" class="med-day ${cls} ${selCls}" data-med-action="select-date" data-med-date="${esc(ds)}" title="${fmtDateTr(ds)}: ${t}/${p}"><span>${esc(wd)}</span> <span>${numDay}</span><b>${valTxt}</b></button>`;
     });
 
     el.innerHTML = cells.join("");
@@ -1643,5 +1643,5 @@
   }
   // v323 — Tahlil okuma ekranı düğmelerinin varsayılan işleyicileri (satır içi onclick yerine; ilaç taraması bunları geçici değiştirir).
   restoreLabOverlayHandlers();
-  window.GarminMeds = { initForUser, reset, refresh, openModal, closeModal, closeScanModal, historyForDate, slotsForDate, loaded: () => st.loaded && st.auth === state.auth, syncReminders, todaySlots, markToday, scanFile: handleMedPhoto };
+  window.GarminMeds = { initForUser, reset, refresh, activeMeds, openModal, closeModal, closeScanModal, historyForDate, slotsForDate, loaded: () => st.loaded && st.auth === state.auth, syncReminders, todaySlots, markToday, scanFile: handleMedPhoto };
 })();
