@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   callAiJson,
   recordPersonalAiStatus,
+  isAiOff,
   resolveUserAiConfig,
   testPoolProviders,
   type UserAiConfig,
@@ -911,7 +912,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
 }`;
 
   // v194 — Merkezi paket kuralı: plan çağrı anında bildirilir (Temel → PLAN_REQUIRED, sağlayıcıya gidilmez).
-  const aiRes = await callAiJson(withPlanTier(aiConfig, resolveEffectiveTier(settings, userId)), {
+  const aiRes = await callAiJson(withPlanTier(aiConfig, resolveEffectiveTier(settings, userId), settings?.ai_consent), {
     prompt: userPrompt,
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0.35,
@@ -928,7 +929,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
       ? aiParsed
       : null;
 
-  if (aiConfig.isPersonal && (!aiRes.ok || !aiOut)) {
+  if (aiConfig.isPersonal && !isAiOff(aiRes.errorCode) && (!aiRes.ok || !aiOut)) {
     const errMsg = aiRes.errorMessage || "Kişisel YZ anahtarınız geçerli bir yanıt döndürmedi.";
     if (isCron) {
       throw new Error(errMsg);
@@ -1195,7 +1196,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
@@ -1299,7 +1300,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, goals, onboarding_survey")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, cycle_length_days, period_length_days, goals, onboarding_survey")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),

@@ -169,6 +169,23 @@ async function run() {
         }
         console.log("61 rapor ve 1.220 sonuç eksiksiz okundu.");
       }
+      if (!visual && brand==="garmin") {
+        // Yapay zekâ izni: kapalıyken sunucu koç isteğini reddeder. Boş (eski hesap) ve açık izin bugünkü gibi çalışır.
+        const own = api+"/rest/v1/athlete_settings?user_id=eq."+user.id;
+        const setConsent = async ai_consent => assert.equal((await page.request.patch(own,{headers,data:{ai_consent}})).status(),204);
+        const coach = async () => (await page.request.post(engine,{headers,data:{action:"askCoach",question:"Deneme"}})).json();
+        try {
+          await setConsent(false);
+          assert.equal((await coach()).code,"AI_CONSENT_REQUIRED");
+          for (const value of [null,true]) {
+            await setConsent(value);
+            assert.notEqual((await coach()).code,"AI_CONSENT_REQUIRED",String(value));
+          }
+        } finally {
+          await setConsent(null);
+        }
+        console.log("Yapay zekâ izni sunucuda geçti.");
+      }
       if (visual) {
         const skip = page.locator("[data-ob-skip]:visible").first();
         if (await skip.isVisible()) await skip.click();

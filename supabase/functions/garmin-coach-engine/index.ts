@@ -12,7 +12,9 @@ import {
   type AiProvider,
   type UserAiConfig,
   withPlanTier,
+  AI_CONSENT_REQUIRED_MESSAGE,
   aiAllowedForTier,
+  isAiOff,
 } from "../_shared/ai-client.ts";
 import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, type GoalFeature } from "../_shared/goal-templates.ts";
 import { buildFeedbackPrompt, cleanFeedbackText, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
@@ -274,7 +276,8 @@ async function triageAppFeedback(supabase: any, id: string, text: string, userId
     ? { status: "nonsense", kind: null, feasible: null, ai_summary: null, ai_reason: rule.reason, classified_by: "rule" }
     : null;
   if (!patch) {
-    const res = await callAiJson(withPlanTier(resolveUserAiConfig(null), "pro"), {
+    const consent = userId ? (await getAiAccess(supabase, userId)).consent : null;
+    const res = await callAiJson(withPlanTier(resolveUserAiConfig(null), "pro", consent), {
       prompt: buildFeedbackPrompt(text),
       temperature: 0,
       maxOutputTokens: 300,
@@ -2008,20 +2011,15 @@ function detectRedFlags(bio: any, settings: any, cycleCtx?: any) {
   return flags;
 }
 
-// v194 — YZ çağrısında etkin plan: istek başına önbellekli (kısa süreli) okuma. Temel pakette ortak havuz da kişisel
-// anahtar da kullanılmaz (`_shared/ai-client.ts` merkezi kuralı).
-const _aiTierCache = new Map<string, { tier: "free" | "plus" | "pro"; at: number }>();
-async function getAiPlanTier(supabase: any, userId: string): Promise<"free" | "plus" | "pro"> {
-  const hit = _aiTierCache.get(userId);
-  if (hit && Date.now() - hit.at < 60_000) return hit.tier;
+// v194 — YZ çağrısında etkin plan ve v594 — yapay zekâ izni. İzin geri alınınca bir sonraki çağrıda geçerli olsun diye
+// önbelleğe alınmaz. Temel pakette ortak havuz da kişisel anahtar da kullanılmaz (`_shared/ai-client.ts` merkezi kuralı).
+async function getAiAccess(supabase: any, userId: string): Promise<{ tier: "free" | "plus" | "pro"; consent: boolean | null }> {
   const { data } = await supabase
     .from("athlete_settings")
-    .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at")
+    .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent")
     .eq("user_id", userId)
     .maybeSingle();
-  const tier = resolveEffectiveTier(data, userId);
-  _aiTierCache.set(userId, { tier, at: Date.now() });
-  return tier;
+  return { tier: resolveEffectiveTier(data, userId), consent: data?.ai_consent ?? null };
 }
 
 async function callUserAiJson(
@@ -2039,9 +2037,11 @@ async function callUserAiJson(
     feature?: string;
   }
 ): Promise<AiJsonResult> {
+  const access = await getAiAccess(supabase, userId);
   const aiConfig = withPlanTier(
     integrationOrConfig.aiConfig || resolveUserAiConfig(integrationOrConfig.integration),
-    await getAiPlanTier(supabase, userId)
+    access.tier,
+    access.consent
   );
   const prevErr =
     integrationOrConfig.prevAiError !== undefined
@@ -5157,7 +5157,7 @@ JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why
         if (acts.length) aiResult.actions = acts; else delete aiResult.actions;
         const dayPlan = cleanDayPlan(aiResult.plan);
         if (dayPlan) aiResult.plan = dayPlan; else delete aiResult.plan;
-      } else if (aiConfig.isPersonal) {
+      } else if (aiConfig.isPersonal && !isAiOff(aiRes.errorCode)) {
         aiWarning = aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
       }
       aiRetryable =
@@ -5432,7 +5432,7 @@ JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazar
     prompt,
     { temperature: 0.25, maxOutputTokens: 1100, feature: "weekly_report" }
   );
-  if (aiConfig.isPersonal && !weeklyAiRes.ok) {
+  if (aiConfig.isPersonal && !weeklyAiRes.ok && !isAiOff(weeklyAiRes.errorCode)) {
     const errMsg = weeklyAiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
     if (isCron) throw new Error(errMsg);
     throw Object.assign(new Error(errMsg), { code: "PERSONAL_AI_ERROR", httpStatus: 502 });
@@ -5662,7 +5662,7 @@ JSON döndür (başka metin ekleme):
     prompt,
     { temperature: 0.25, maxOutputTokens: 1100, feature: "monthly_report" }
   );
-  if (aiConfig.isPersonal && !ceoAiRes.ok) {
+  if (aiConfig.isPersonal && !ceoAiRes.ok && !isAiOff(ceoAiRes.errorCode)) {
     const errMsg = ceoAiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi.";
     if (isCron) throw new Error(errMsg);
     throw Object.assign(new Error(errMsg), { code: "PERSONAL_AI_ERROR", httpStatus: 502 });
@@ -6804,7 +6804,7 @@ Deno.serve(async (req: Request) => {
         has_personal_garmin_key: Boolean(integration?.garmin_api_key),
         garmin_key_hint: maskKeyHint(integration?.garmin_api_key) || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY") ? "Sistem Sahibi Kasası Aktif" : null),
         has_gemini_key: aiAllowedForTier(effectiveTier) && Boolean(aiConfig.isPersonal || (aiConfig.allowSystemGemini && Deno.env.get("GEMINI_API_KEY"))),
-        ai_allowed: aiAllowedForTier(effectiveTier),
+        ai_allowed: aiAllowedForTier(effectiveTier) && settings?.ai_consent !== false,
         has_personal_gemini_key: Boolean(aiConfig.isPersonal && aiConfig.provider === "gemini"),
         gemini_key_hint: aiConfig.provider === "gemini" ? maskKeyHint(aiConfig.apiKey) : null,
         ai_provider: aiConfig.provider,
@@ -8139,7 +8139,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
           prompt,
           { temperature: 0.4, maxOutputTokens: 1100, feature: "age_year_report" }
         );
-        if (aiConfig.isPersonal && !aiRes.ok) {
+        if (aiConfig.isPersonal && !aiRes.ok && !isAiOff(aiRes.errorCode)) {
           return reply({
             ok: false,
             code: "PERSONAL_AI_ERROR",
@@ -8186,6 +8186,9 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
     if (action === "askCoach") {
       if (!hasPlanTier(effectiveTier, "pro")) {
         return upgradeRequiredResp(reply, "pro", "AI Performans Koçu Sohbeti");
+      }
+      if (settings?.ai_consent === false) {
+        return reply({ ok: false, code: "AI_CONSENT_REQUIRED", error: AI_CONSENT_REQUIRED_MESSAGE }, 403);
       }
       const question = String(body.question || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 800);
       if (!question) return reply({ ok: false, error: "Soru boş olamaz." }, 400);
@@ -8963,7 +8966,7 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
       let comment = typeof ecgAiRes.data?.comment === "string" ? ecgAiRes.data.comment.trim() : "";
       if (!ecgAiRes.ok || !comment) {
         if (ecgAiRes.debug.length) console.warn("ecgComment AI:", ecgAiRes.debug.join(" | "));
-        if (aiConfig.isPersonal || ecgAiRes.errorCode === "SYSTEM_AI_DISABLED") {
+        if (aiConfig.isPersonal || isAiOff(ecgAiRes.errorCode)) {
           return reply({
             ok: false,
             ...(aiConfig.isPersonal ? { code: "PERSONAL_AI_ERROR" } : { code: ecgAiRes.errorCode }),
@@ -9044,7 +9047,7 @@ Yalnızca JSON döndür: {"app":"samsung","device_type":"watch","readings":[{"da
         }
       );
       if (!bpAiRes.ok) {
-        if (bpAiRes.isPersonalKey || bpAiRes.errorCode === "SYSTEM_AI_DISABLED" || bpAiRes.errorCode === "NO_API_KEY") {
+        if (bpAiRes.isPersonalKey || isAiOff(bpAiRes.errorCode) || bpAiRes.errorCode === "NO_API_KEY") {
           return reply({
             ok: false,
             ...(bpAiRes.isPersonalKey ? { code: "PERSONAL_AI_ERROR" } : { code: bpAiRes.errorCode }),
@@ -9193,7 +9196,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       );
 
       if (!ecgDocAiRes.ok || !ecgDocAiRes.data || typeof ecgDocAiRes.data !== "object") {
-        if (ecgDocAiRes.isPersonalKey || ecgDocAiRes.errorCode === "SYSTEM_AI_DISABLED" || ecgDocAiRes.errorCode === "NO_API_KEY") {
+        if (ecgDocAiRes.isPersonalKey || isAiOff(ecgDocAiRes.errorCode) || ecgDocAiRes.errorCode === "NO_API_KEY") {
           return reply({
             ok: false,
             ...(ecgDocAiRes.isPersonalKey ? { code: "PERSONAL_AI_ERROR" } : { code: ecgDocAiRes.errorCode }),

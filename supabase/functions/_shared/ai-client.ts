@@ -16,6 +16,9 @@ export interface UserAiConfig {
   // v194 — Etkin plan. YZ (ortak havuz ve kişisel anahtar) yalnızca Plus / Pro'da çalışır. Belirtilmemişse
   // istek reddedilir (fail-closed): her çağrı noktası planı `withPlanTier` ile açıkça bildirmek zorunda.
   planTier?: "free" | "plus" | "pro" | null;
+  // v594 — Kullanıcının yapay zekâ izni (athlete_settings.ai_consent). false ise hiçbir sağlayıcıya veri gitmez.
+  // null: izin sorulmadan önce açılmış hesap.
+  aiConsent?: boolean | null;
 }
 
 export const AI_PLAN_REQUIRED_MESSAGE =
@@ -25,8 +28,21 @@ export function aiAllowedForTier(tier: unknown): boolean {
   return tier === "plus" || tier === "pro";
 }
 
-export function withPlanTier(config: UserAiConfig, tier: "free" | "plus" | "pro" | null | undefined): UserAiConfig {
-  return { ...config, planTier: tier ?? null };
+// İzin zorunlu bağımsız değişkendir: her çağrı noktası ai_consent alanını okuyup vermek zorunda.
+export function withPlanTier(
+  config: UserAiConfig,
+  tier: "free" | "plus" | "pro" | null | undefined,
+  consent: boolean | null | undefined
+): UserAiConfig {
+  return { ...config, planTier: tier ?? null, aiConsent: consent ?? null };
+}
+
+export const AI_CONSENT_REQUIRED_MESSAGE =
+  "Yapay zekâ izni kapalı. Ayarlar › Hesap › Veri ve gizlilik ekranından açabilirsin.";
+
+// Yapay zekâ bilerek kapalı: kişi izin vermemiş ya da ortak havuz hesaba kapatılmış.
+export function isAiOff(errorCode: unknown): boolean {
+  return errorCode === "AI_CONSENT_REQUIRED" || errorCode === "SYSTEM_AI_DISABLED";
 }
 
 export interface AiInlineFile {
@@ -1094,6 +1110,18 @@ async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: 
       errorCode: "PLAN_REQUIRED",
       errorMessage: AI_PLAN_REQUIRED_MESSAGE,
       debug: [`PLAN_REQUIRED:${config.planTier ?? "unset"}`],
+    };
+  }
+  if (config.aiConsent === false) {
+    return {
+      ok: false,
+      data: null,
+      modelUsed: null,
+      providerUsed: "system",
+      isPersonalKey: false,
+      errorCode: "AI_CONSENT_REQUIRED",
+      errorMessage: AI_CONSENT_REQUIRED_MESSAGE,
+      debug: ["AI_CONSENT_REQUIRED"],
     };
   }
   if (!config.isPersonal) {

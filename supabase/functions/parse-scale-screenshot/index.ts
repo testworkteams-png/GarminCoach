@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   callAiJson,
   recordPersonalAiStatus,
+  isAiOff,
   resolveUserAiConfig,
   type UserAiConfig,
   withPlanTier,
@@ -176,14 +177,14 @@ async function resolveScaleAiConfig(
     supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
     supabase
       .from("athlete_settings")
-      .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at")
+      .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent")
       .eq("user_id", userId)
       .maybeSingle(),
   ]);
   const userInt = Array.isArray(data) ? data[0] : data;
   return {
     // v194 — Merkezi paket kuralı: Temel pakette YZ (ortak havuz / kişisel anahtar) çağrılmaz.
-    aiConfig: withPlanTier(resolveUserAiConfig(userInt), resolveEffectiveTier(planRow, userId)),
+    aiConfig: withPlanTier(resolveUserAiConfig(userInt), resolveEffectiveTier(planRow, userId), planRow?.ai_consent),
     prevAiError: userInt?.ai_last_error || null,
   };
 }
@@ -634,7 +635,7 @@ Deno.serve(async (req: Request) => {
       return jsonResp({ ok: true, data: metrics, model_used: aiRes.modelUsed }, 200, req);
     }
 
-    if (aiRes.isPersonalKey || aiRes.errorCode === "SYSTEM_AI_DISABLED" || aiRes.errorCode === "NO_API_KEY") {
+    if (aiRes.isPersonalKey || isAiOff(aiRes.errorCode) || aiRes.errorCode === "NO_API_KEY") {
       return jsonResp(
         {
           ok: false,
