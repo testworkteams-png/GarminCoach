@@ -5,6 +5,7 @@ const { METRICS, MANUAL } = require("./devices.cjs");
 const dir = process.env.BOT_OUT || ".local-reports/bots";
 const data = JSON.parse(fs.readFileSync(dir + "/sonuc.json", "utf8")), bots = data.bots;
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+for (const b of bots) if (b.assumed) b.name += " (sahada doğrulanmadı)";
 const label = Object.fromEntries([...METRICS, ...MANUAL]);
 const PLAN = { free: "Temel", plus: "Plus", pro: "Pro", trial: "Pro deneme", expired: "Süresi dolmuş Pro" };
 const STATE = {
@@ -48,10 +49,12 @@ const cell = (b, k) => {
   return `<td class="${shown[0]}" title="${esc(note)}">${shown[1]}</td>`;
 };
 const total = bots.reduce((n, b) => n + Object.keys(b.plans).length * METRICS.length + Object.values(b.manual).reduce((m, x) => m + Object.keys(x).length, 0), 0);
-const good = bots.reduce((n, b) => n + Object.values(b.plans).reduce((m, p) => m + METRICS.filter(([k]) => p.cells[k].state === "tamam").length, 0), 0);
-const sent = bots.reduce((n, b) => n + Object.keys(b.plans).length * METRICS.filter(([k]) => b.gives[k][0] === "yes").length, 0);
+const count = (path) => { const c = bots.filter((b) => b.path === path).flatMap((b) => Object.values(b.plans).flatMap((p) => METRICS.filter(([k]) => b.gives[k][0] === "yes").map(([k]) => p.cells[k].state)));
+  return [c.length, c.filter((x) => x === "tamam").length]; };
+const [hcSent, hcOk] = count("hc"), [gSent, gOk] = count("garmin");
 const errs = bots.filter((b) => b.errors.length);
-const lockedBy = [...new Set(bots.flatMap((b) => Object.entries(b.plans.free.cells).filter(([, c]) => c.locked && c.state === "tamam" && /kilitli/.test(c.note)).map(([k]) => label[k])))];
+const lockedIn = (full) => METRICS.filter(([k]) => bots.some((b) => { const c = b.plans.free.cells[k]; return b.gives[k][0] === "yes" && c.locked && /kilitli/.test(c.note) === full; })).map(([, l]) => l);
+const lockedBy = lockedIn(false), lockedAll = lockedIn(true);
 const hiddenFree = [...new Set(bots.flatMap((b) => METRICS.filter(([k]) => b.gives[k][0] === "yes" && b.plans.free.cells[k].state === "kilit").map(([, l]) => l)))];
 const wrongTier = bots.flatMap((b) => Object.entries(b.plans).filter(([p, v]) => v.tier !== { free: "free", plus: "plus", pro: "pro", trial: "pro", expired: "free" }[p]).map(([p]) => b.name + " · " + PLAN[p]));
 const shot = bots.find((b) => b.id === "fitbit-charge") ? "fitbit-charge" : bots[0].id;
@@ -70,13 +73,16 @@ h1{font-size:30px;line-height:1.15;margin:0 0 6px}h2{font-size:21px;margin:38px 
 </style><main>
 <h1>Saatler ne gönderiyor, uygulama ne gösteriyor?</h1>
 <p class="soft">${new Date(data.at).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })} · ${bots.length} bot, ${total} kontrol · yalnız bu Mac'te, uydurma verilerle</p>
-<p>Saatlerin gönderdiği ${sent} değerin ${good} tanesi doğru kaydedildi ve ekranda doğru göründü.${good === sent ? " Veri aktarımında sorun yok, geliştirilecek yer verinin <b>gelmediği</b> durumlar." : ""}</p>
+<ul><li><b>Samsung ve Fitbit:</b> Android uygulamasının biçimiyle gönderilen ${hcSent} değerin ${hcOk} tanesi doğru kaydedildi ve ekranda doğru göründü.</li>
+<li><b>Garmin:</b> yerel kayda doğrudan konan ${gSent} değerin ${gOk} tanesi ekranda doğru göründü. Garmin hesabından çekme adımı sınanmadı.</li></ul>
+<p>Aynı değer her üyelikte yeniden sayılır.${hcOk + gOk === hcSent + gSent ? " Bulunan sorunların hepsi verinin <b>gelmediği</b> durumlarda." : ""}</p>
 <h2>Arayüzde neyi geliştirmeli?</h2>
 ${FINDINGS.map(([kind, title, list, why, fix]) => `<section class="find"><span class="tag ${kind}">${kind}</span><h3>${esc(title)}</h3><p>${esc(why)}</p><p><b>Öneri:</b> ${esc(fix)}</p><ul>${where(list)}</ul></section>`).join("") || "<p>Bulgu yok.</p>"}
 <h2>Hangi cihazdan ne geliyor?</h2>
-<p class="soft">Bir üyelikte bile sorun varsa hücrede o yazar. Nedeni ve bilginin kaynağı için hücrenin üzerinde bekle.</p>
+<p class="soft">Bir üyelikte bile sorun varsa hücrede o yazar. Bilgisayarda hücrenin üzerinde bekleyince nedeni çıkar.</p>
 <div class="scroll"><table><thead><tr><th>Ölçüm</th>${bots.map((b) => `<th>${esc(b.name)}</th>`).join("")}</tr></thead><tbody>
 ${METRICS.map(([k, l]) => `<tr><th>${esc(l)}</th>${bots.map((b) => cell(b, k)).join("")}</tr>`).join("")}</tbody></table></div>
+<p class="soft" style="margin-top:10px">Kaynak: Samsung, Fitbit ve OMRON için önceki saha testleri ve proje kayıtları, Garmin Fenix için proje kaydı, Garmin Lily için yalnız uygulamanın cihaz listesi. “Tahmin” saatin vermediği, VitalArc'ın hesapladığı değerdir. Samsung'da dinlenik nabız da gece nabzından hesaplanır.</p>
 <h2>Saatten gelmeyen, elle girilenler</h2>
 <p>Su, ilaç, tansiyon ve EKG uygulamanın kendi formlarından girildi.</p>
 <div class="scroll"><table><thead><tr><th>Veri</th><th>Temel üye</th><th>Plus üye</th></tr></thead><tbody>${MANUAL.map(([k, l]) => `<tr><th>${esc(l)}</th>${["free", "plus"].map((p) => {
@@ -84,18 +90,21 @@ ${METRICS.map(([k, l]) => `<tr><th>${esc(l)}</th>${bots.map((b) => cell(b, k)).j
   return `<td class="${STATE[s][0]}">${s === "tamam" ? "Çalışıyor" : STATE[s][1]}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
 <h2>Üyelikler</h2>
 <ul><li>${wrongTier.length ? "Yanlış açılan üyelik: " + esc(wrongTier.join(", ")) : "Temel, Plus, Pro, Pro deneme ve süresi dolmuş Pro doğru haklarla açıldı."}</li>
-<li>${hiddenFree.length ? "Temel üyenin hiç göremediği değerler: " + esc(hiddenFree.join(", ")) + "." : "Saatten gelen hiçbir değer Temel üyeden gizlenmiyor."}${lockedBy.length ? " Temel'de yalnız şunların ayrıntı ekranı kilitli: " + esc(lockedBy.join(", ")) + "." : ""}</li>
+<li>${hiddenFree.length ? "Temel üyenin hiç göremediği değerler: " + esc(hiddenFree.join(", ")) + "." : "Saatten gelen hiçbir değer Temel üyeden gizlenmiyor."}</li>
+${lockedAll.length ? "<li>Temel'de ayrıntı ekranı tamamen kilitli: " + esc(lockedAll.join(", ")) + ".</li>" : ""}
+${lockedBy.length ? "<li>Temel'de ayrıntıda değer görünüyor, analiz bölümü Plus istiyor: " + esc(lockedBy.join(", ")) + ".</li>" : ""}
 <li>${errs.length ? "Sayfa hatası: " + esc(errs.map((b) => b.name + " (" + b.errors.join("; ") + ")").join(", ")) : "Hiçbir botta sayfa hatası çıkmadı."}</li></ul>
 <h2>Ekran görüntüleri (Temel üye)</h2>
 <div class="shots">${bots.map((b) => `<figure><img loading="lazy" src="${b.id}-free.png" alt="${esc(b.name)} Bugün ekranı"><figcaption>${esc(b.name)}</figcaption></figure>`).join("")}</div>
 <h2>Yeni veri kaynakları için öneriler</h2>
 <p class="soft">Bunlar bot sonucu değil, kod incelemesinden çıktı.</p>
 <ul><li><b>Su:</b> VitalArc, Health Connect'teki su kayıtlarını okumuyor. Başka uygulamada su kaydeden Android kullanıcısı aynı suyu burada yeniden giriyor. Yeni Android sürümü gerekir.</li>
-<li><b>Garmin'de kilo ve tansiyon:</b> VitalArc bunları Garmin hesabından çekmiyor. Garmin tartısı ya da tansiyon aleti olan üye elle giriyor.</li>
+<li><b>Garmin'de kilo ve tansiyon:</b> VitalArc bunları Garmin hesabından çekmiyor. Üye, Health Connect'e yazan bir tansiyon aletini ya da tartıyı bağlayabiliyor, ama Garmin'in kendi tartısı ve aleti için doğrudan yol yok.</li>
 <li><b>EKG:</b> Health Connect'te EKG türü yok, hiçbir saatten otomatik gelemez. PDF ya da görselden okuma tek yol.</li></ul>
 <h2>Bu botlar neyi kanıtlamaz?</h2>
 <ul><li>Bir saatin gerçekte ne gönderdiğini bot bulamaz. Tablodaki “geliyor / gelmiyor” bilgisi önceki saha testlerinden ve proje kayıtlarından alındı. “Doğrulanmadı” yazanları yalnız gerçek cihaz cevaplar.</li>
 <li>Garmin botlarında yalnız gösterim sınandı, Garmin hesabına bağlanma sınanmadı.</li>
+<li>Android uygulamasının Health Connect'i okuması sınanmadı. Botlar, uygulamanın sunucuya gönderdiği paketi taklit eder.</li>
 <li>Fotoğraf ve PDF okuma, YZ yorumları, bildirimler ve telefonun kendi izin pencereleri sınanmadı.</li>
 <li>Her çalıştırmada üç durum bilerek bozulur. Botlar bunları yakalayamazsa rapor üretilmez.</li></ul>
 </main></html>`;

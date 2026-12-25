@@ -20,6 +20,8 @@ function judge(dev, key, exp, db, scr) {
     if (db[key] == null) return ["kayip", "Saat gönderdi, kaydedilmedi"];
     if (!same(db[key], value)) return ["yanlis", `Kayıt ${db[key]}, gönderilen ${value}`];
     if (r.row && !inText(r.row)) return ["ekranyanlis", `Kayıtta ${value} var, listede "${r.value}" yazıyor`];
+    const tile = scr.tiles.find(([, id, t]) => (TILES[key] || []).includes(id) && /\d/.test(t) && !texts.some((x) => t.includes(x.replace(" / 100", ""))));
+    if (tile) return ["ekranyanlis", `Kayıtta ${value} var, ${tile[0] === "home" ? "Bugün" : "Sağlık"} kutucuğunda "${tile[2].slice(0, 60)}" yazıyor`];
     if (inText(r.detail)) return listed && !r.row ? ["yarim", "Ayrıntıda var, Bugün › Tümü listesinde yok"] : ["tamam", ""];
     if (r.locked) return r.row ? ["tamam", "Ayrıntı grafiği bu üyelikte kilitli"] : ["kilit", "Bu üyelikte kilitli"];
     return r.row ? ["yarim", "Listede var, ayrıntıda bu değer yazmıyor"] : ["gorunmuyor", `Kayıtta ${value} var, ekranda yok`];
@@ -123,7 +125,7 @@ async function runBot(browser, dev) {
     }
     await B.wait(300);
     if (ctl.db) B.sql(`${ctl.db} where user_id='${bot.uid}'`);
-    const entry = { id: dev.id, name: dev.name, brand: dev.brand, path: dev.path, denied: Boolean(dev.denied), gives: dev.gives, plans: {}, manual: {} };
+    const entry = { id: dev.id, name: dev.name, brand: dev.brand, path: dev.path, assumed: Boolean(dev.assumed), denied: Boolean(dev.denied), gives: dev.gives, plans: {}, manual: {} };
     const plans = ctl.cell ? [["pro"]] : [...B.PLANS, ...(dev.id === "samsung-ultra" ? B.EXTRA_PLANS : [])];
     for (const [plan] of plans) {
       await page.goto("about:blank"); // açık sayfa eski üyelikle istek göndermesin

@@ -67,10 +67,10 @@ function hcPayload(dev) {
     if (dev.second) d.by_source = {
       [FB]: { steps: s.steps, sleep_seconds: s.sleep, deep_sleep_seconds: s.deep, light_sleep_seconds: s.light, rem_sleep_seconds: s.rem, sleep_start_gmt: s.sleepStart, sleep_end_gmt: s.sleepEnd,
         rhr: s.rhr, hrv_nightly_avg: s.hrv, sleep_respiration_avg: Number(s.resp.toFixed(1)) },
-      [SH]: { steps: s.steps, sleep_seconds: s.sleep, rhr: s.rhr, spo2_avg: s.spo2 },
+      [SH]: { steps: s.steps - 900, sleep_seconds: s.sleep - 1200, rhr: s.rhr + 2, spo2_avg: s.spo2 },
     };
     days.push(d);
-    if (has(dev, "bp")) bp.push({ measured_at: s.date + "T07:30:00+03:00", systolic: s.bp[0], diastolic: s.bp[1], pulse_bpm: s.bp[2], origin_app: dev.bpApp, measurement_location: "left_upper_arm" });
+    if (has(dev, "bp")) bp.push({ measured_at: s.bpAt, systolic: s.bp[0], diastolic: s.bp[1], pulse_bpm: s.bp[2], origin_app: dev.bpApp, measurement_location: "left_upper_arm" });
   }
   if (has(dev, "workout")) for (const i of [1, 3, 5]) {
     const w = workout(dev, i);
@@ -111,6 +111,8 @@ const hm = (sec, h, d) => { const m = Math.round(sec / 60); return `${Math.floor
 // Beklenen kayıt ve ekrandaki yazılışları (liste ve ayrıntı farklı biçim kullanabiliyor).
 function expected(dev) {
   const s = sample(0), y = sample(1), w = workout(dev, 1);
+  // İki saat bilerek farklı ölçer. Motorun yazılı kuralı: uyku ve dinlenik nabız yakınsa ortalama, adım APK'nın seçtiği ana saatten.
+  if (dev.second) { s.sleep -= 600; s.rhr += 1; }
   return {
     steps: [s.steps, tr(s.steps)], sleep: [s.sleep, hm(s.sleep, "s", "dk"), hm(s.sleep, " sa", " dk")], rhr: [s.rhr, s.rhr + " bpm"], hr_range: [`${s.minHr}-${s.maxHr}`, `${s.minHr}–${s.maxHr}`], hrv: [s.hrv, s.hrv + " ms"],
     spo2: [s.spo2, "%" + s.spo2], resp: [Number(s.resp.toFixed(1)), tr(s.resp, 1)], skin_temp: [Number(s.skin.toFixed(2)), tr(s.skin, 1)], stress: [s.stress, s.stress + " / 100"], energy: [s.bb, s.bb + " / 100", s.bb + "/100"],

@@ -1,6 +1,7 @@
 // Bot cihaz profilleri. Değerlerin hepsi uydurma. `gives` alanı "saat bunu VitalArc'a ulaştırıyor mu" bilgisidir ve
 // yalnız kaynağı olan bilgiye dayanır (PROJECT_STATUS.md saha kayıtları). Uygulamanın kendi yetenek listesinden
-// (`profile-device.js` CAPS_*) alınmaz, çünkü sınanan şeylerden biri odur.
+// (`profile-device.js` CAPS_*) alınmaz, çünkü sınanan şeylerden biri odur. Tek istisna Lily: saha kaydı yok, `assumed` ile
+// işaretlidir ve raporda "sahada doğrulanmadı" yazar.
 //   yes     → bot bu veriyi gönderir
 //   no      → saat göndermiyor (kayıtlı bilgi), bot göndermez
 //   unknown → doğrulanmamış, bot göndermez ve rapor "doğrulanmadı" der
@@ -28,18 +29,17 @@ const FITBIT = {
   steps: y(), sleep: y(), rhr: y(), hr_range: y(DOCS), hrv: y(), spo2: n(), resp: y(), skin_temp: y(), floors: u(), vo2: n(),
   workout: y(), weight: u("proje kaydında var, sahada görülmedi"), bp: u(), ...HC_NEVER,
 };
-const GARMIN = {
-  steps: y(), sleep: y(), rhr: y(), hr_range: y(), hrv: y(), spo2: y(), resp: y(), skin_temp: y(DOCS), stress: y(), energy: y(),
-  floors: y(), vo2: y(), endurance: y(DOCS), fitness_age: y(DOCS), workout: y(),
+const LIST = "uygulamanın cihaz listesi, sahada doğrulanmadı";
+const garmin = (src) => ({
+  ...Object.fromEntries(["steps", "sleep", "rhr", "hr_range", "hrv", "spo2", "resp", "skin_temp", "stress", "energy", "floors", "vo2", "endurance", "fitness_age", "workout"].map((k) => [k, y(src)])),
   weight: n("motor Garmin'den kilo çekmiyor"), bp: n("motor Garmin'den tansiyon çekmiyor"),
-};
+});
 
 const SH = "com.sec.android.app.shealth", FB = "com.fitbit.FitbitMobile", OMRON = "com.omronhealthcare.omronconnect";
 const DEVICES = [
-  { id: "garmin-fenix", name: "Garmin Fenix 7 Pro", brand: "garmin", model: "Garmin Fenix 7 Pro", path: "garmin", gives: GARMIN },
-  { id: "garmin-lily", name: "Garmin Lily 2", brand: "garmin", model: "Garmin Lily 2", path: "garmin", gives: {
-    ...GARMIN, hrv: n("uygulamanın cihaz listesi"), skin_temp: n("uygulamanın cihaz listesi"), floors: n("uygulamanın cihaz listesi"),
-    endurance: n("uygulamanın cihaz listesi") } },
+  { id: "garmin-fenix", name: "Garmin Fenix 7 Pro", brand: "garmin", model: "Garmin Fenix 7 Pro", path: "garmin", gives: garmin(DOCS) },
+  { id: "garmin-lily", name: "Garmin Lily 2", brand: "garmin", model: "Garmin Lily 2", path: "garmin", assumed: true, gives: {
+    ...garmin(LIST), hrv: n(LIST), skin_temp: n(LIST), floors: n(LIST), endurance: n(LIST) } },
   { id: "samsung-ultra", name: "Samsung Galaxy Watch Ultra", brand: "samsung", model: "Samsung Galaxy Watch Ultra", path: "hc", app: SH, gives: SAMSUNG },
   { id: "samsung-omron", name: "Galaxy Watch 7 + OMRON tansiyon aleti", brand: "samsung", model: "Samsung Galaxy Watch 7", path: "hc", app: SH, bpApp: OMRON,
     gives: { ...SAMSUNG, bp: y("saha testi · OMRON connect") } },
@@ -64,11 +64,13 @@ const istDate = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(0, 10);
 // Bir günün ölçümleri. i = 0 bugün. Değerler günden güne değişir ki ekranda yanlış günün değeri gösterilirse belli olsun.
 function sample(i, now = Date.now()) {
   const date = istDate(now - i * DAY);
-  const start = Date.parse(date + "T00:00:00+03:00") - (40 - (i % 4) * 7) * 60000;
-  const cycles = [[1, 0, 3300], [2, 3300, 7200], [3, 7200, 9900], [0, 9900, 10260], [1, 10260, 15300], [2, 15300, 17400], [3, 17400, 21600], [1, 21600, 25260 + (i % 5) * 420]];
+    const cycles = [[1, 0, 3300], [2, 3300, 7200], [3, 7200, 9900], [0, 9900, 10260], [1, 10260, 15300], [2, 15300, 17400], [3, 17400, 21600], [1, 21600, 25260 + (i % 5) * 420]];
+  // Gece çalıştırılınca bugünün uykusu ve tansiyonu gelecekte kalmasın.
+  const start = Math.min(Date.parse(date + "T00:00:00+03:00") - (40 - (i % 4) * 7) * 60000, now - (cycles.at(-1)[2] + 600) * 1000);
+  const bpAt = new Date(Math.min(Date.parse(date + "T07:30:00+03:00"), now - 6e5)).toISOString();
   const sum = (c) => cycles.filter((s) => s[0] === c).reduce((t, s) => t + s[2] - s[1], 0);
   return {
-    date, i, steps: 6431 + ((i * 1373) % 4100), kcal: 412 + i * 9, totalKcal: 2140 + i * 11,
+    date, i, bpAt, steps: 6431 + ((i * 1373) % 4100), kcal: 412 + i * 9, totalKcal: 2140 + i * 11,
     stages: cycles, deep: sum(2), light: sum(1), rem: sum(3), awake: sum(0), sleep: sum(1) + sum(2) + sum(3),
     sleepStart: new Date(start).toISOString(), sleepEnd: new Date(start + cycles.at(-1)[2] * 1000).toISOString(),
     rhr: 57 + (i % 4), minHr: 48 + (i % 3), maxHr: 137 + (i % 9), hrv: 43 + ((i * 3) % 7), spo2: 96 - (i % 2), spo2Min: 91 - (i % 2),
