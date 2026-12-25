@@ -2,6 +2,7 @@
 // Bugünün kritik uyarısını bilir. Motorun kendi kodu örnek kayıtlarla ve sahte YZ yanıtıyla çalışır.
 const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
+const {generateKeyPairSync} = require("node:crypto");
 const {stripTypeScriptTypes} = require("node:module");
 const read = file => readFileSync("supabase/functions/"+file,"utf8"), source = read("ai-insights-engine/index.ts");
 let prompt = "", answer = null, saved = null, rows = {};
@@ -30,6 +31,54 @@ const run = async ({today={},past={},goals,from=0,bp=[],ecg=[],acts=[],survey=nu
 const flag = severity => [{metric:"RHR",severity,message:"Örnek ölçüm"}];
 const text = row => [row.title,row.summary,row.action_tip].join(" ");
 const order = /koşu|yürüyüş|kardiyo|kuvvet|tempo çalış|yüklen|adım (hedef|ritm)|erken (yat|geç|uyu)|yatış|\d+[^.]{0,4}(dk|dakika)/i;
+// "Test bildirimi gönder": isteğin tamamı, sahte veritabanı ve sahte Firebase ile. Özet üretmez, kayıt yazmaz.
+async function testPush() {
+  let handler = null, tables = {}, writes = [], sent = [], asked = 0, configured = true;
+  const {privateKey} = generateKeyPairSync("rsa",{modulusLength:2048,privateKeyEncoding:{type:"pkcs8",format:"pem"},publicKeyEncoding:{type:"spki",format:"pem"}});
+  const env = {FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email:"ornek@example.com",private_key:privateKey,project_id:"ornek"})};
+  const client = {
+    auth:{getUser:async()=>({data:{user:{id:"u"}},error:null})},
+    rpc:async()=>({data:[]}),
+    from(table) {
+      const tests = [];
+      const found = () => (tables[table] || []).filter(r=>tests.every(t=>t(r)));
+      const q = {select:()=>q,order:()=>q,limit:()=>q,eq(k,v){ tests.push(r=>r[k]===v); return q; },
+        maybeSingle:async()=>({data:found()[0] || null}),single:async()=>({data:found()[0] || null}),then(done){ return Promise.resolve({data:found()}).then(done); }};
+      for (const w of ["insert","update","upsert","delete"]) q[w] = () => { writes.push(table+" "+w); return q; };
+      return q;
+    }
+  };
+  const reply = body => new Response(JSON.stringify(body),{status:200});
+  new Function("Deno","createClient","fetch","callAiJson",stripTypeScriptTypes((read("_shared/notif-rules.ts")+read("_shared/goal-templates.ts")).replace(/^export /gm,"") + `
+    const recordPersonalAiStatus = async () => {}, withPlanTier = config => config, resolveUserAiConfig = () => ({isPersonal:false}), testPoolProviders = null;
+    ` + source.slice(source.indexOf("const ALLOWED_ORIGINS"))))(
+    {serve:h=>{ handler = h; },env:{get:k=>k==="FIREBASE_SERVICE_ACCOUNT_JSON" && !configured ? undefined : env[k] || "x"}},() => client,
+    async (url,options) => { if (!url.includes("messages:send")) return reply({access_token:"t",expires_in:3600}); sent.push(JSON.parse(options.body).message); return reply({}); },
+    async () => { asked++; return {ok:false}; });
+  const today = new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"});
+  const press = async (insights,{tokens=1,firebase=true}={}) => {
+    tables = {athlete_settings:[{user_id:"u",is_active:true,ai_insights_enabled:false,plan_tier:"free"}],ai_insights:insights,
+      user_push_tokens:Array.from({length:tokens},(_,i)=>({user_id:"u",enabled:true,fcm_token:"telefon"+i,private_preview:false}))};
+    writes = []; sent = []; asked = 0; configured = firebase;
+    const res = await handler(new Request("https://example.com",{method:"POST",headers:{Authorization:"Bearer a.b.c"},body:JSON.stringify({action:"sendTestPush"})}));
+    return {status:res.status,...await res.json()};
+  };
+  const insight = (id,date,user_id="u") => ({id,user_id,date,title:"Başlık "+id,summary:"Özet "+id,action_tip:"Öneri"});
+
+  let res = await press([insight("bugun",today),insight("eski","2020-01-01")]);
+  assert.deepEqual([res.status,res.ok,res.sent_count,res.token_count,res.fcm_configured],[200,true,1,1,true],JSON.stringify(res));
+  assert.ok(sent.length===1 && sent[0].token==="telefon0" && sent[0].data.insight_id==="bugun" && sent[0].data.full_body.includes("Özet bugun"),JSON.stringify(sent));
+  // Bugünün özeti yoksa örnek metin gider; dünün ya da başkasının özeti gitmez. Örnek metin ölçüm yorumu içermez.
+  res = await press([insight("eski","2020-01-01"),insight("baska",today,"v")]);
+  assert.ok(res.sent_count===1 && sent[0].data.insight_id==="test-"+today && sent[0].data.title.includes("Deneme Bildirimi"),JSON.stringify(sent));
+  assert.doesNotMatch(sent[0].data.full_body,/Garmin|yük|toparlanma|kontrol altında/i);
+  assert.deepEqual([writes,asked],[[],0],"özet üretmez, kayıt yazmaz");
+  // Uygulamanın açıkladığı iki durum: kayıtlı telefon yok, Firebase ayarı yok.
+  res = await press([],{tokens:0});
+  assert.deepEqual([res.ok,res.sent_count,res.token_count],[true,0,0]);
+  res = await press([],{firebase:false});
+  assert.deepEqual([res.ok,res.sent_count,res.fcm_configured],[true,0,false]);
+}
 (async () => {
   // İstem: kural var, ana hedefin antrenman ya da yatış önerten satırı yok, odak verisi duruyor.
   answer = {category:"genel",title:"Başlık",summary:"Özet",action_tip:"Öneri"};
@@ -72,5 +121,6 @@ const order = /koşu|yürüyüş|kardiyo|kuvvet|tempo çalış|yüklen|adım (he
     const row = await run(sample);
     assert.ok(row.title==="Önce Uyarına Bak" && row.action_tip.startsWith("Bugün dinlen") && !order.test(text(row)),JSON.stringify(row));
   }
-  console.log("YZ özeti antrenman önermiyor, bugünün kritik uyarısını biliyor.");
+  await testPush();
+  console.log("YZ özeti antrenman önermiyor, bugünün kritik uyarısını biliyor. Test bildirimi özet üretmeden gidiyor.");
 })().catch(e=>{ console.error(e); process.exitCode = 1; });
