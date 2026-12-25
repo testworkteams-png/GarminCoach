@@ -63,9 +63,10 @@ module.exports = async (page, owner) => {
     state.settings.home_layout = {ufuk_rings:["sleep","today_live"],ufuk_vitals:["bb","hr","hrv","sleep"]};
     renderDashboard();
     const tile = document.querySelector('#home-vitals-strip [data-vital="bb"]');
+    const sleep = document.querySelector("#tab-dashboard").textContent.match(/(Tahmini puan|Puan): 80/)?.[0];
     const report = ["#readiness-weights","#readiness-breakdown","#ring-legend-val-bb","#bb-ring-label"].map(k=>document.querySelector(k).textContent.replace(/\s+/g," ").trim());
     const parts = [...document.querySelectorAll("#fresh-values .readiness-part")].map(p=>p.textContent);
-    return {...home,report,parts,tile:tile?.innerText.replace(/\s+/g," ").trim(),tone:tile?.dataset.tone ?? null};
+    return {...home,sleep,report,parts,tile:tile?.innerText.replace(/\s+/g," ").trim(),tone:tile?.dataset.tone ?? null};
   },[brand,theme]));
   for (const [theme,width] of [["classic",412],["classic",320],["weather_sunny",412]]) {
     const home = await show("samsung",theme,width);
@@ -73,11 +74,12 @@ module.exports = async (page, owner) => {
     assert.match(home.ring,/≈25.*Vital Enerji.*Düşük/);
     assert.match(home.tile,/Vital Enerji ≈25 \/ 100 Düşük · tahmini/);
     assert.equal(home.tone,null);
+    assert.equal(home.sleep,"Tahmini puan: 80");
     assert.doesNotMatch(home.opp,/Enerji/);
     // Raporlar: ölçülmeyen enerji 0 yazılmaz, ağırlıklar gerçekten kullanılanlardır.
     assert.equal(home.report[0],"%43 Uyku + %36 Gece HRV + %21 RHR");
     assert.match(home.report[1],/^Uyku Skoru \(%43\)80\/100 Kalp Dengesi · HRV \(%36\)62 ms Dinlenik Nabız \(%21\)54 atım\/dk$/);
-    assert.deepEqual(home.report.slice(2),["≈60/100","VE ≈60"]);
+    assert.deepEqual(home.report.slice(2),["≈60/100","Enerji ≈60"]);
     assert.equal(home.parts.length,3);
     if (process.env.FRESH_SHOTS) {
       await page.evaluate(()=>{ document.querySelector("#auth-gate-overlay").style.display = "none"; });
@@ -131,7 +133,8 @@ module.exports = async (page, owner) => {
     return document.querySelector('[data-ufuk-ring="bb"]').innerText.replace(/\s+/g," "); }),/≈60.*Sabah seviyesi/);
   // Garmin'de ölçüm gelmediyse tahmin yazılmaz.
   const garmin = await show("garmin","classic",412);
+  assert.equal(garmin.sleep,"Puan: 80");
   assert.doesNotMatch(garmin.ring+garmin.tile,/≈|tahmini/);
-  assert.deepEqual(garmin.report.slice(2),["--/100","VE --"]);
+  assert.deepEqual(garmin.report.slice(2),["--/100","Enerji --"]);
   await page.setViewportSize({width:390,height:844});
 };

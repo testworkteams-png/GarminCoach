@@ -1553,9 +1553,10 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
         const savedActs = state.activities;
         try {
           const base = getIstanbulTodayIso();
-          const stressRows = Array.from({ length: 6 }, (_, i) => ({
+          const stressRows = Array.from({ length: 16 }, (_, i) => ({
             log_date: shiftIsoDate(base, -i),
             sleep_seconds: i % 2 === 0 ? 27600 : 24000,
+            steps: i % 2 ? 12000 : 3000,
             rhr: i % 2 === 0 ? 55 : 59,
             stress_avg: i < 2 ? 22 : i < 4 ? 34 : 52,
             raw_payload: i === 0 ? { telemetry_extra: { stress_breakdown: { rest_pct: 60, low_pct: 25, med_pct: 10, high_pct: 5 } } } : {}
@@ -1574,9 +1575,7 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
           window.VitalArcSport.report("daily");
           const evCard = document.querySelector('#rep-summary [data-ufuk-prop="113"]');
           check(evCard && evCard.querySelectorAll(".ufuk-ev-bars").length === 2, "v434 F113 mini çubuklar");
-          check(evCard.querySelector(".ufuk-ev-cross")?.textContent.includes("Gece nabzı"), "v434 F113 çapraz nabız");
-          const mGrid = document.querySelector("#rep-summary .ufuk-morning-grid");
-          check(mGrid && mGrid.querySelectorAll(".ufuk-morning-tile").length === 3, "v435 F303 sabah özeti 3 kutu");
+          check(evCard.querySelector(".ufuk-ev-cross")?.textContent.includes("Dinlenik nabız"), "v434 F113 çapraz nabız");
           check(document.querySelectorAll("#fr-days button").length === 7, "v435 F305 7 gün çipi");
         } finally {
           state.activities = savedActs;

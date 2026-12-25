@@ -1459,11 +1459,11 @@ function renderSleepDebtAndBedtime(targetId = "sleep-debt-box", variant = "", ro
   }
   box.innerHTML = `
     <div>
-      ${VitalArcFresh.icon("sleep")} <strong>7G Uyku Ort:</strong> <span class="mono">${arNum(avgH, 1)} sa</span> ·
-      <strong>Uyku Borcu:</strong> <span class="mono" style="color:${statusClr};">${sleepDurShort(netDebtH * 3600)}</span>
+      ${VitalArcFresh.icon("sleep")} <strong>Son 7 gece ortalaman:</strong> <span class="mono">${arNum(avgH, 1)} sa</span> ·
+      <strong>Uyku borcu:</strong> <span class="mono" style="color:${statusClr};">${sleepDurShort(netDebtH * 3600)}</span>
       <span class="card-sub">(Hedef ${String(targetH).replace(".", ",")} sa/gece)</span>
     </div>
-    ${plan.bedtime ? `<span class="badge ${netDebtH >= 4 ? "badge-warn" : "badge-ok"} mono">🌙 En Geç Yatış: ${plan.bedtime}</span>` : ""}
+    ${plan.bedtime ? `<span class="badge ${netDebtH >= 4 ? "badge-warn" : "badge-ok"} mono">En geç yatış: ${plan.bedtime}</span>` : ""}
   `;
 }
 
@@ -1957,7 +1957,7 @@ function renderHomeLiveCockpit(latest) {
         key: "sleep",
         label: "Uyku",
         val: fmtSleepHoursCompact(nightRec.sleep_seconds),
-        sub: `Puan ${sleepScore ?? "--"}${nightPrev?.log_date !== shiftIsoDate(getIstanbulTodayIso(), -1) ? "" : sleepDeltaTxt}${nightSuffix}`,
+        sub: `${scoreEstimated() ? "Tahmini puan" : "Puan"} ${sleepScore ?? "--"}${nightPrev?.log_date !== shiftIsoDate(getIstanbulTodayIso(), -1) ? "" : sleepDeltaTxt}${nightSuffix}`,
         subColor: sleepScore != null && sleepScore < 60 ? toneText(sleepColor) : "var(--text-secondary)",
       }, nightRec, "sleep"),
       hrv: withSrc({
@@ -2163,7 +2163,7 @@ function renderHomeLiveCockpit(latest) {
       key: "sleep",
       label: "Uyku",
       val: fmtSleepHoursCompact(nightRec.sleep_seconds),
-      meta: `Puan: ${sleepScore ?? "--"}${!nightIsToday ? ` · ${nightDateShort}` : ""}`,
+      meta: `${scoreEstimated() ? "Tahmini puan" : "Puan"}: ${sleepScore ?? "--"}${!nightIsToday ? ` · ${nightDateShort}` : ""}`,
       pct: sleepScore != null ? clampPct(sleepScore, 8, 100) : 12,
       color: sleepColor,
     },
@@ -3285,15 +3285,13 @@ function renderDashboard() {
     legBbVal.style.color = bbColor;
   }
 
-  const readinessTrMap = { OPTIMAL: "Optimal", MODERATE: "Orta", LOW: "Düşük", CRITICAL: "Kritik" };
-  const rawStatus = latest.readiness_status || (score >= 80 ? "OPTIMAL" : score >= 60 ? "MODERATE" : score >= 45 ? "LOW" : "CRITICAL");
   document.getElementById("readiness-score").textContent = score;
   const stLbl = document.getElementById("readiness-status-label");
-  stLbl.textContent = readinessTrMap[rawStatus] || rawStatus;
+  stLbl.textContent = readinessLabel(score);
   stLbl.style.color = ringColor;
   const bbRingLbl = document.getElementById("bb-ring-label");
   if (bbRingLbl) {
-    bbRingLbl.textContent = `VE ${bbText}`;
+    bbRingLbl.textContent = `Enerji ${bbText}`;
     bbRingLbl.style.color = bbColor;
   }
 
@@ -3434,9 +3432,9 @@ function renderDashboard() {
   }
 
   const heroTempEl = document.getElementById("weather-hero-temp");
-  if (heroTempEl) heroTempEl.textContent = curTemp !== "--" ? `${curTemp}°` : "--°";
+  if (heroTempEl) heroTempEl.textContent = curTemp !== "--" ? `${String(curTemp).replace(".", ",")}°` : "--°";
   const heroFeelsEl = document.getElementById("weather-hero-feels");
-  if (heroFeelsEl) heroFeelsEl.textContent = `Hissedilen ${curFeels !== "--" ? `${curFeels}°` : "--°"}`;
+  if (heroFeelsEl) heroFeelsEl.textContent = `Hissedilen ${curFeels !== "--" ? `${String(curFeels).replace(".", ",")}°` : "--°"}`;
 
   const dialValEl = document.getElementById("aqi-dial-val");
   if (dialValEl) dialValEl.textContent = Number.isFinite(curAqi) ? String(curAqi) : "--";
@@ -3480,7 +3478,7 @@ function renderDashboard() {
         <span class="weather-metric-sub mono">km/s</span>
         <div class="fresh-only wm-mini">
           <span class="wm-k"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>Rüzgar</span>
-          <strong class="wm-v mono">${escapeHtml(curWind)} km/s</strong>
+          <strong class="wm-v mono">${escapeHtml(String(curWind).replace(".", ","))} km/s</strong>
         </div>
       </div>
       <div class="weather-metric-cell" data-wm="precip">
@@ -3622,50 +3620,52 @@ function renderDashboard() {
   const spo2Warn = s.spo2_warn_threshold ?? 91;
 
   const pctClamp = (v) => Math.min(95, Math.max(5, Math.round(v)));
+  // Ölçülmeyen değere durum yazılmaz: kaydı olmayan kart çizilmez.
+  const spo2 = latest.spo2_avg, skin = latest.skin_temp_deviation;
   const corridors = [
-    {
+    latest.rhr != null && {
       title: "Dinlenik Nabız",
-      val: `${latest.rhr ?? "--"} atım/dk`,
+      val: `${latest.rhr} atım/dk`,
       meta: `Normal ${s.base_rhr ?? 46} · Sınır ≥${rhrWarn}`,
-      pos: pctClamp((((latest.rhr ?? 46) - 40) / 20) * 100),
-      ok: (latest.rhr ?? 46) < rhrWarn,
+      pos: pctClamp(((latest.rhr - 40) / 20) * 100),
+      ok: latest.rhr < rhrWarn,
     },
-    {
+    latest.hrv_nightly_avg != null && {
       title: "Kalp Dengesi (HRV)",
-      val: `${latest.hrv_nightly_avg ?? "--"} ms`,
+      val: `${latest.hrv_nightly_avg} ms`,
       meta: `Normal ${s.base_hrv_min ?? 59}–${s.base_hrv_max ?? 74} · Sınır ≤${hrvWarn}`,
-      pos: pctClamp(((80 - (latest.hrv_nightly_avg ?? 62)) / 45) * 100),
-      ok: (latest.hrv_nightly_avg ?? 62) > hrvWarn,
+      pos: pctClamp(((80 - latest.hrv_nightly_avg) / 45) * 100),
+      ok: latest.hrv_nightly_avg > hrvWarn,
     },
-    {
+    latest.sleep_respiration_avg != null && {
       title: "Solunum Hızı",
-      val: `${latest.sleep_respiration_avg ?? "--"} nefes/dk`,
-      meta: `Normal <${respWarn} nefes/dk`,
-      pos: pctClamp((((latest.sleep_respiration_avg ?? 15.5) - 12) / 8) * 100),
-      ok: Number(latest.sleep_respiration_avg ?? 15.5) < respWarn,
+      val: `${trNum(latest.sleep_respiration_avg)} nefes/dk`,
+      meta: `Normal <${trNum(respWarn)} nefes/dk`,
+      pos: pctClamp(((latest.sleep_respiration_avg - 12) / 8) * 100),
+      ok: Number(latest.sleep_respiration_avg) < respWarn,
     },
-    {
+    latest.sleep_stress_avg != null && {
       title: "Uyku Stresi",
-      val: `${latest.sleep_stress_avg ?? "--"} puan`,
+      val: `${latest.sleep_stress_avg} puan`,
       meta: `Normal <${stressWarn} puan`,
-      pos: pctClamp((((latest.sleep_stress_avg ?? 17) - 10) / 20) * 100),
-      ok: Number(latest.sleep_stress_avg ?? 17) < stressWarn,
+      pos: pctClamp(((latest.sleep_stress_avg - 10) / 20) * 100),
+      ok: Number(latest.sleep_stress_avg) < stressWarn,
     },
-    {
+    skin != null && {
       title: "Deri Sıcaklığı",
-      val: `${Number(latest.skin_temp_deviation ?? 0) >= 0 ? "+" : ""}${latest.skin_temp_deviation ?? "0.0"}°C`,
-      meta: `Normal <+${tempWarn}°C`,
-      pos: pctClamp((((Number(latest.skin_temp_deviation ?? 0) + 0.3) / 1.0)) * 100),
-      ok: Number(latest.skin_temp_deviation ?? 0) < tempWarn,
+      val: `${Number(skin) >= 0 ? "+" : ""}${trNum(skin)}°C`,
+      meta: `Normal <+${trNum(tempWarn)}°C`,
+      pos: pctClamp((Number(skin) + 0.3) * 100),
+      ok: Number(skin) < tempWarn,
     },
-    {
-      title: "Oksijen · Kondisyon",
-      val: `%${latest.spo2_avg ?? "--"} · ${latest.vo2_max ?? "--"}`,
-      meta: `En Düşük %${latest.spo2_min ?? "--"} · Yaş ${latest.fitness_age ?? "--"}`,
-      pos: pctClamp(((100 - Number(latest.spo2_avg ?? 96)) / 12) * 100),
-      ok: Number(latest.spo2_avg ?? 96) > spo2Warn,
+    spo2 != null && {
+      title: "Kan Oksijeni",
+      val: `%${spo2}`,
+      meta: latest.spo2_min != null ? `En düşük %${latest.spo2_min}` : "Gece ortalaması",
+      pos: pctClamp(((100 - Number(spo2)) / 12) * 100),
+      ok: Number(spo2) > spo2Warn,
     },
-  ];
+  ].filter(Boolean);
 
   document.getElementById("baseline-cards").innerHTML = corridors
     .map(
@@ -3686,7 +3686,7 @@ function renderDashboard() {
 
   // AI Daily Brief
   const brief = latest.ai_daily_brief || {};
-  document.getElementById("ai-headline").textContent = brief.headline || "Günün Performans Koçu Reçetesi";
+  document.getElementById("ai-headline").textContent = brief.headline || "Günün notu";
   document.getElementById("ai-source-tag").textContent =
     brief.source && brief.source !== "LOCAL_DETERMINISTIC"
       ? window.VitalArcAiSettings?.formatModelLabel?.(brief.source) ||
@@ -3759,7 +3759,7 @@ function dailySummaryCards(latest) {
     latest.steps != null ? latest.steps.toLocaleString("tr-TR")+" adım" : "",
     remaining == null ? "" : remaining ? `Hedefe ${remaining.toLocaleString("tr-TR")} adım kaldı` : "Adım hedefi tamamlandı",
     latest.sleep_stress_avg != null ? `Gece stresi ${latest.sleep_stress_avg}` : "",
-    weather.temp_c != null ? `${weather.temp_c}°C` : "",
+    weather.temp_c != null ? `${String(weather.temp_c).replace(".", ",")}°C` : "",
     air[String(weather.dial_level || "").toLocaleUpperCase("tr-TR")],
     current ? "Uykuya hazırlanırken ekranı bir süre kenara bırak." : "",
   ].filter(Boolean).join(" · ");
@@ -3862,25 +3862,25 @@ function renderAcwrAndEf() {
   const chronicWeekly = load28 / weeksInWindow;
   const acwr = chronicWeekly > 0 ? acute7 / chronicWeekly : 1.0;
 
-  let acwrStatus = "Sweet Spot (Optimal)";
+  let acwrStatus = "Dengeli";
   let acwrCls = "badge-ok";
   let acwrColor = "#34c78a";
   if (acwr < 0.8) {
-    acwrStatus = "Düşük Yüklenme (<0.80)";
+    acwrStatus = "Düşük";
     acwrCls = "badge-info";
     acwrColor = "#38bdf8";
   } else if (acwr > 1.5) {
-    acwrStatus = "Aşırı Yük Riski (>1.50)";
+    acwrStatus = "Çok yüksek";
     acwrCls = "badge-crit";
     acwrColor = "#ef4444";
   } else if (acwr > 1.3) {
-    acwrStatus = "Hızlı Yük Artışı (1.31–1.50)";
+    acwrStatus = "Hızlı artıyor";
     acwrCls = "badge-warn";
     acwrColor = "#f59e0b";
   }
 
   if (acwrBadge) {
-    acwrBadge.textContent = `ACWR ${arNum(acwr, 2)} · ${acwrStatus}`;
+    acwrBadge.textContent = acwrStatus;
     acwrBadge.className = `badge ${acwrCls} mono`;
   }
 
@@ -3895,29 +3895,28 @@ function renderAcwrAndEf() {
 
   strip.innerHTML = `
     <div class="card">
-      <div class="kpi-label">ACWR (Akut : Kronik Yük Oranı)</div>
+      <div class="kpi-label">Bu haftanın yükü / alıştığın yük</div>
       <div class="kpi-value mono" style="color:${acwrColor};">${arNum(acwr, 2)}</div>
-      <div class="card-sub">7G Akut Yük: <strong class="mono">${Math.round(acute7)}</strong> · Haftalık Baz: <strong class="mono">${Math.round(chronicWeekly)}</strong> (${observedDays}G)</div>
+      <div class="card-sub">Son 7 gün: <strong class="mono">${Math.round(acute7)}</strong> · Haftalık ortalaman: <strong class="mono">${Math.round(chronicWeekly)}</strong> (${observedDays} gün)</div>
       <div class="bar-track mt-16"><div class="bar-fill" style="width:${Math.min(100, Math.round((acwr / 1.8) * 100))}%; background:${acwrColor};"></div></div>
       <div class="card-sub" style="margin-top:6px;">Hedef bölge: <strong>0,80 – 1,30</strong></div>
     </div>
     <div class="card">
-      <div class="kpi-label">Aerobik Verimlilik (Ef = Hız/Nabız)</div>
+      <div class="kpi-label">Aynı nabızda hızın</div>
       <div class="kpi-value mono" style="color:var(--cyan);">${curEf != null ? arNum(curEf, 2) : "--"}</div>
       <div class="card-sub">${
         cardioActs[0]
           ? `Son: ${escapeHtml(cardioActs[0].activity_name)} (${cardioActs[0].avg_hr} atım/dk)`
-          : "Kardiyo yürüyüş/koşu verisi bekleniyor"
+          : "Mesafe ve nabız kaydı olan bir yürüyüş ya da koşu gerekir"
       }</div>
       <div class="card-sub mono" style="margin-top:8px; color:${efDelta != null && efDelta >= 0 ? "#34c78a" : "#f59e0b"};">
-        ${efDelta != null ? `Önceki seansa göre: ${efDelta >= 0 ? "+" : ""}${arNum(efDelta, 3)} ${efDelta >= 0 ? "↑ Form artışı" : "↓"}` : "Kıyaslama için 2+ kardiyo seansı gerekli"}
+        ${efDelta != null ? `Önceki seansa göre: ${efDelta >= 0 ? "+" : ""}${arNum(efDelta, 3)} ${efDelta >= 0 ? "· daha verimli" : "· daha düşük"}` : "Karşılaştırma için iki seans gerekir"}
       </div>
     </div>
     <div class="card">
-      <div class="kpi-label">14 Günlük Antrenman Hacmi</div>
-      <div class="kpi-value mono" style="color:var(--purple);">${count14} Seans</div>
-      <div class="card-sub">Aktif Seans Kalorisi: <strong class="mono">${kcal14.toLocaleString("tr-TR")} kcal</strong></div>
-      <div class="card-sub" style="margin-top:8px;">Toplam senkronize aktivite: <strong class="mono">${state.activities.length}</strong></div>
+      <div class="kpi-label">Son 14 gün</div>
+      <div class="kpi-value mono" style="color:var(--purple);">${count14} seans</div>
+      <div class="card-sub">Seanslarda yakılan: <strong class="mono">${kcal14.toLocaleString("tr-TR")} kcal</strong></div>
     </div>
   `;
 }
@@ -5460,7 +5459,7 @@ const reportArchive = (() => {
       return `<tr><th scope="row">${label}</th><td>${format(x)}</td>${other ? `<td>${format(y)}</td><td>${delta>0?"+":""}${format(delta)}</td>` : ""}</tr>`;
     }).join("");
     const summary = a.week ? a.row.ai_executive_summary : a.row.ceo_brief?.verdict_headline;
-    result.innerHTML = `<small>${a.week ? "Haftalık rapor değerleri" : "Her rapor, hazırlandığı tarihteki son 30 günü kapsar."}</small>
+    result.innerHTML = `<small>${a.week ? "Değerler, raporun hazırlandığı gün dahil son 7 günü kapsar." : "Her rapor, hazırlandığı tarihteki son 30 günü kapsar."}</small>
       <table><thead><tr><th>Ölçüm</th><th>Seçili</th>${other ? "<th>Kıyas</th><th>Fark</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
       ${summary ? "<p>"+escapeHtml(summary)+"</p>" : ""}`;
   }
@@ -5531,6 +5530,7 @@ const reportArchive = (() => {
     prev.disabled = next.disabled = period.disabled = true;
     result.textContent = "Arşiv yükleniyor…";
     sync();
+    root.scrollIntoView({block:"nearest"});
     try {
       const rows = await readHealthRows(a.table,a.auth.userId,a.field,{
         columns:"user_id,"+a.field+","+(week ? "wow_deltas" : "mom_deltas")
@@ -5557,6 +5557,7 @@ const reportArchive = (() => {
     if (!active()) return open();
     reset();
     switchCeoMode(state.ceoMode);
+    toggle.scrollIntoView({block:"center"});
   });
   prev?.addEventListener("click",()=>{ period.selectedIndex++; select(); });
   next?.addEventListener("click",()=>{ period.selectedIndex--; select(); });
@@ -5638,13 +5639,17 @@ window.switchCeoMode = function (mode) {
   return renderReportSummary();
 };
 
+function trNum(v) {
+  return v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+}
+
 function renderWeekly(w = reportArchive.selected("weekly")) {
   renderWeeklyPair(w);
   if (!w) {
     state.charts.weeklyZones?.destroy();
     state.charts.weeklyZones = null;
     document.getElementById("weekly-date-label").textContent = "Henüz haftalık rapor oluşturulmadı";
-    document.getElementById("weekly-exec-summary").textContent = "Haftalık yönetici özetini görmek için sağ üstteki 'Bülteni Yenile' butonuna basın.";
+    document.getElementById("weekly-exec-summary").textContent = "Rapor her pazartesi hazırlanır. Şimdi oluşturmak için Raporu yenile’ye dokun.";
     document.getElementById("weekly-wow-grid").innerHTML = "";
     document.getElementById("weekly-scorecard").innerHTML = "";
     document.getElementById("weekly-mvp-flags").innerHTML = "";
@@ -5653,24 +5658,28 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
     return;
   }
 
-  document.getElementById("weekly-date-label").textContent = `Hafta başlangıcı: ${fmtDateDmy(w.week_start_date)}`;
+  // Saklanan rapor, üstteki "Bu hafta" özetinden farklı günleri anlatır; hangi haftaya ait olduğu açık yazılır.
+  const currentWeek = w.week_start_date === getMondayOfWeekIso(getIstanbulTodayIso());
+  document.getElementById("weekly-date-label").textContent = `${fmtDateDmy(w.week_start_date)} haftası için hazırlandı. Değerler hazırlandığı gün dahil son 7 güne ait.` +
+    (currentWeek || reportArchive.active() ? "" : " Bu haftanın raporu henüz yok.");
   document.getElementById("weekly-exec-summary").textContent = w.ai_executive_summary || "";
 
   const d = w.wow_deltas || {};
   const deltaBadge = (val, unit, inverse = false) => {
-    const good = inverse ? val <= 0 : val >= 0;
-    const sign = val > 0 ? "+" : "";
-    return `<span class="badge ${good ? "badge-ok" : "badge-warn"}">${sign}${val} ${unit}</span>`;
+    if (val == null || !Number(val)) return val == null ? "" : `<span class="badge badge-info">Değişmedi</span>`;
+    const good = inverse ? val < 0 : val > 0;
+    return `<span class="badge ${good ? "badge-ok" : "badge-warn"}">${val > 0 ? "+" : ""}${trNum(val)} ${unit}</span>`;
   };
 
   const kpis = [
-    { label: "Haftalık Ort. HRV", val: `${d.hrv_avg_ms || "--"} ms`, badge: deltaBadge(d.hrv_delta_ms ?? 0, "ms") },
-    { label: "Dinlenik Nabız", val: `${d.rhr_avg_bpm ?? "--"} atım/dk`, badge: deltaBadge(d.rhr_delta_bpm ?? 0, "atım/dk", true) },
-    { label: "Uyku / Hazırlık", val: `${d.sleep_avg_score ?? "--"} / ${d.readiness_avg ?? "--"}`, badge: deltaBadge(d.readiness_delta ?? 0, "puan") },
-    { label: "Kardiyo Mesafesi", val: `${d.distance_km ?? "--"} km`, badge: deltaBadge(d.distance_delta_km ?? 0, "km") },
-    { label: "Kuvvet Seansı", val: `${d.strength_sessions ?? "--"} seans`, badge: deltaBadge(d.strength_delta ?? 0, "seans") },
-    { label: "Toplam Dambıl Hacmi", val: `${w.cardio_vs_strength?.strength_volume_kg ?? 0} kg`, badge: `<span class="badge badge-info">Kuvvet</span>` },
-  ];
+    { label: "Ortalama HRV", has: d.hrv_avg_ms, val: `${trNum(d.hrv_avg_ms)} ms`, badge: deltaBadge(d.hrv_delta_ms, "ms") },
+    { label: "Dinlenik nabız", has: d.rhr_avg_bpm, val: `${trNum(d.rhr_avg_bpm)} atım/dk`, badge: deltaBadge(d.rhr_delta_bpm, "atım/dk", true) },
+    { label: "Uyku puanı", has: d.sleep_avg_score, val: trNum(d.sleep_avg_score), badge: "" },
+    { label: "Hazırlık", has: d.readiness_avg, val: trNum(d.readiness_avg), badge: deltaBadge(d.readiness_delta, "puan") },
+    { label: "Kardiyo mesafesi", has: d.distance_km != null, val: `${trNum(d.distance_km)} km`, badge: deltaBadge(d.distance_delta_km, "km") },
+    { label: "Kuvvet seansı", has: d.strength_sessions != null, val: `${trNum(d.strength_sessions)} seans`, badge: deltaBadge(d.strength_delta, "seans") },
+    { label: "Kaldırılan toplam ağırlık", has: w.cardio_vs_strength?.strength_volume_kg, val: `${trNum(w.cardio_vs_strength?.strength_volume_kg)} kg`, badge: "" },
+  ].filter((k) => k.has);
 
   document.getElementById("weekly-wow-grid").innerHTML = kpis
     .map(
@@ -5683,6 +5692,7 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
     .join("");
 
   const goals = w.cardio_vs_strength?.goal_scorecard || [];
+  const comma = (t) => String(t ?? "—").replace(/(\d)\.(\d{1,2})(?!\d)/g, "$1,$2");
   document.getElementById("weekly-scorecard").innerHTML = `
     <div class="table-wrap">
       <table>
@@ -5692,9 +5702,9 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
             .map(
               (g) => `<tr>
                 <td>${escapeHtml(g.goal)}</td>
-                <td class="mono">${escapeHtml(g.target)}</td>
-                <td class="mono">${escapeHtml(g.actual)}</td>
-                <td><span class="badge ${g.status === "PASS" ? "badge-ok" : "badge-warn"}">${g.status === "PASS" ? "TAMAM" : "DİKKAT"}</span></td>
+                <td class="mono">${escapeHtml(comma(g.target))}</td>
+                <td class="mono">${escapeHtml(comma(g.actual))}</td>
+                <td><span class="badge ${g.status === "PASS" ? "badge-ok" : "badge-warn"}">${g.status === "PASS" ? "Tamam" : "Eksik"}</span></td>
               </tr>`
             )
             .join("")}
@@ -5704,8 +5714,8 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
 
   const mf = w.mvp_and_flags || {};
   document.getElementById("weekly-mvp-flags").innerHTML = `
-    <div class="coach-block"><h4>🏆 Haftanın En Güçlü Değeri</h4><p>${escapeHtml(mf.mvp || "--")}</p></div>
-    <div class="coach-block" style="border-left-color:var(--amber);"><h4>⚠️ Dikkat Edilmesi Gerekenler</h4><p>${escapeHtml(mf.attention_flag || "--")}</p></div>
+    <div class="coach-block"><h4>Haftanın değerleri</h4><p>${escapeHtml(mf.mvp || "—")}</p></div>
+    <div class="coach-block" style="border-left-color:var(--amber);"><h4>Dikkat edilecekler</h4><p>${escapeHtml(mf.attention_flag || "—")}</p></div>
   `;
 
   const zList = w.zone_distribution || [];
@@ -5737,14 +5747,14 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
   document.getElementById("weekly-cardio-strength").innerHTML = `
     <div class="weather-kpis">
       <div class="mini-box"><div class="mini-box-lbl">Kardiyo</div><div class="mini-box-val mono">${escapeHtml(cs.cardio_sessions ?? 0)} seans · ${escapeHtml(cs.cardio_minutes ?? 0)} dk</div></div>
-      <div class="mini-box"><div class="mini-box-lbl">Kuvvet (Dambıl)</div><div class="mini-box-val mono">${escapeHtml(cs.strength_sessions ?? 0)} seans · ${escapeHtml(cs.strength_minutes ?? 0)} dk</div></div>
+      <div class="mini-box"><div class="mini-box-lbl">Kuvvet</div><div class="mini-box-val mono">${escapeHtml(cs.strength_sessions ?? 0)} seans · ${escapeHtml(cs.strength_minutes ?? 0)} dk</div></div>
     </div>
   `;
 
-  const sched = w.weekly_schedule || [];
+  // Geçen haftanın planı bu haftanınmış gibi görünmesin; arşivde kendi haftasıyla kalır.
+  const sched = currentWeek || reportArchive.active() ? w.weekly_schedule || [] : [];
   const fc = w.weather_forecast_7d || [];
   const todayDayTr = IST_WEEKDAY_LONG_TR_FMT.format(new Date());
-  const currentWeek = w.week_start_date === getMondayOfWeekIso(getIstanbulTodayIso());
   document.getElementById("weekly-schedule-cards").innerHTML = sched
     .map((row, i) => {
       const wDay = fc[i] || {};
@@ -5776,12 +5786,12 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
   if (!headlineEl || !kpiGrid) return;
 
   if (!m) {
-    if (periodEl) periodEl.textContent = "Henüz aylık yönetici raporu üretilmedi";
+    if (periodEl) periodEl.textContent = "Henüz aylık rapor yok";
     if (trajBadge) {
-      trajBadge.textContent = "Hazır Bekliyor";
+      trajBadge.textContent = "Bekliyor";
       trajBadge.className = "badge badge-info";
     }
-    headlineEl.textContent = "Son 30 günün özetini görmek için sağ üstteki 'Aylık CEO Raporunu Oluştur' butonuna tıklayın.";
+    headlineEl.textContent = "Rapor her ayın başında hazırlanır. Şimdi oluşturmak için Raporu yenile’ye dokun.";
     if (whereEl) whereEl.innerHTML = "";
     kpiGrid.innerHTML = "";
     if (calGrid) calGrid.innerHTML = `<p class="card-sub" style="grid-column:1/-1;">Veri oluşturulduğunda 30 günlük takvim burada görünür.</p>`;
@@ -5793,7 +5803,9 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
   const mom = m.mom_deltas || {};
   const brief = m.ceo_brief || {};
   const traj = brief.trajectory || "Dengede";
-  if (periodEl) periodEl.textContent = `Dönem: ${m.month_key} · Son 30 günde ${k.days_recorded ?? 0} kayıtlı gün, ${k.workouts_count ?? 0} antrenman (${k.total_km ?? 0} km)`;
+  const covered = (m.consistency_calendar || []).map((d) => d.date).filter(Boolean).sort();
+  if (periodEl) periodEl.textContent = (covered.length ? `${fmtDateDmy(covered[0])} – ${fmtDateDmy(covered.at(-1))}` : `${fmtMonthLabel(m.month_key, true)} raporu · hazırlandığı tarihteki son 30 gün`) +
+    ` · ${k.days_recorded ?? 0} kayıtlı gün, ${k.workouts_count ?? 0} antrenman (${trNum(k.total_km ?? 0)} km)`;
   if (trajBadge) {
     trajBadge.textContent = traj;
     trajBadge.className = `badge ${traj === "Yükselişte" ? "badge-ok" : traj === "Dikkat Gerektiriyor" ? "badge-warn" : "badge-info"}`;
@@ -5802,19 +5814,19 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
 
   if (whereEl) {
     whereEl.innerHTML = `
-      <div class="coach-block"><h4>📍 Neredeyiz?</h4><p>${escapeHtml(brief.where_we_are || "--")}</p></div>
-      <div class="coach-block" style="border-left-color:var(--cyan);"><h4>🧭 Nereye Gidiyoruz?</h4><p>${escapeHtml(brief.where_we_are_going || "--")}</p></div>
+      <div class="coach-block"><h4>Şu an</h4><p>${escapeHtml(brief.where_we_are || "--")}</p></div>
+      <div class="coach-block" style="border-left-color:var(--cyan);"><h4>Gidişat</h4><p>${escapeHtml(brief.where_we_are_going || "--")}</p></div>
     `;
   }
 
   const trendBadge = (item, unit) => {
     if (!item || item.current == null) return `<span class="badge badge-info">Veri Bekleniyor</span>`;
-    if (item.previous == null) return `<span class="badge badge-info">İlk 30G Baz</span>`;
+    if (item.previous == null) return `<span class="badge badge-info">İlk 30 gün</span>`;
     const st = item.status || "STABLE";
     const sign = item.delta > 0 ? "+" : "";
-    const arrow = st === "IMPROVING" ? "↑ Gelişiyor" : st === "DECLINING" ? "↓ Geriliyor" : "→ Stabil";
+    const arrow = st === "IMPROVING" ? "Gelişiyor" : st === "DECLINING" ? "Geriliyor" : "Benzer";
     const cls = st === "IMPROVING" ? "badge-ok" : st === "DECLINING" ? "badge-warn" : "badge-info";
-    return `<span class="badge ${cls}">${arrow} (${escapeHtml(sign)}${escapeHtml(item.delta)} ${escapeHtml(unit)})</span>`;
+    return `<span class="badge ${cls}">${arrow} (${escapeHtml(`${sign}${trNum(item.delta)} ${unit}`.trim())})</span>`;
   };
 
   const kpiCards = [
@@ -5822,7 +5834,7 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
     { label: "Ortalama Uyku Puanı", val: mom.sleep?.current != null ? `${mom.sleep.current}/100` : "--", item: mom.sleep, unit: "puan" },
     { label: "Gece HRV", val: mom.hrv?.current != null ? `${mom.hrv.current} ms` : "--", item: mom.hrv, unit: "ms" },
     { label: "Dinlenik Nabız", val: mom.rhr?.current != null ? `${mom.rhr.current} atım/dk` : "--", item: mom.rhr, unit: "atım" },
-    { label: "Kondisyon (VO2 Max)", val: mom.vo2_max?.current != null ? `${mom.vo2_max.current}` : "--", item: mom.vo2_max, unit: "" },
+    { label: "Kondisyon (VO₂ maks)", val: trNum(mom.vo2_max?.current), item: mom.vo2_max, unit: "" },
     { label: "Günlük Ort. Adım", val: mom.steps?.current != null ? Number(mom.steps.current).toLocaleString("tr-TR") : "--", item: mom.steps, unit: "adım" },
   ];
 
@@ -5832,7 +5844,7 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
       <div class="corridor-card">
         <div class="corridor-top"><span class="card-sub">${escapeHtml(c.label)}</span>${trendBadge(c.item, c.unit)}</div>
         <div class="corridor-val mono">${escapeHtml(c.val)}</div>
-        <div class="card-sub">Önceki 30 gün: ${c.item?.previous != null ? escapeHtml(String(c.item.previous)) : "--"}</div>
+        <div class="card-sub">Önceki 30 gün: ${trNum(c.item?.previous)}</div>
       </div>`
     )
     .join("");
@@ -5843,7 +5855,7 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
       ? cal
           .map((d) => {
             const cls = d.level === "peak" ? "hm-peak" : d.level === "good" ? "hm-good" : d.level === "moderate" ? "hm-moderate" : d.level === "low" ? "hm-low" : "hm-empty";
-            const tooltip = `${d.date}: Hazırlık ${d.readiness_score ?? "--"}, ${d.workouts_count || 0} antrenman${d.workout_names?.length ? ` (${d.workout_names.join(", ")})` : ""}`;
+            const tooltip = `${fmtDateDmy(d.date)}: Hazırlık ${d.readiness_score ?? "--"}, ${d.workouts_count || 0} antrenman${d.workout_names?.length ? ` (${d.workout_names.join(", ")})` : ""}`;
             return `
             <div class="heatmap-cell ${cls}" title="${escapeHtml(tooltip)}">
               <strong class="mono">${escapeHtml(d.day_num)}</strong>
@@ -5857,10 +5869,10 @@ function renderMonthly(m = reportArchive.selected("monthly")) {
   if (actBox) {
     const actions = Array.isArray(brief.ceo_actions) ? brief.ceo_actions : [];
     actBox.innerHTML = `
-      <div class="coach-block"><h4>🏆 Ayın En Büyük Kazanımı</h4><p>${escapeHtml(brief.biggest_win || "--")}</p></div>
-      <div class="coach-block" style="border-left-color:var(--amber);"><h4>⚠️ En Büyük Risk</h4><p>${escapeHtml(brief.biggest_risk || "--")}</p></div>
+      <div class="coach-block"><h4>Ayın kazanımı</h4><p>${escapeHtml(brief.biggest_win || "--")}</p></div>
+      <div class="coach-block" style="border-left-color:var(--amber);"><h4>Dikkat edilecek</h4><p>${escapeHtml(brief.biggest_risk || "--")}</p></div>
       <div class="coach-block" style="border-left-color:var(--purple);">
-        <h4>🎯 Gelecek Ay İçin 3 CEO Aksiyonu</h4>
+        <h4>Önündeki 30 gün</h4>
         <ul style="margin:6px 0 0 18px; color:var(--text-secondary); font-size:13px;">
           ${actions.map((a) => `<li>${escapeHtml(a)}</li>`).join("") || "<li>Düzenli uyku ve antrenman ritmini koru.</li>"}
         </ul>
@@ -5985,7 +5997,7 @@ function renderYearly({days, acts, from, end}) {
       color: "var(--purple)",
     },
     {
-      lbl: "Gece HRV & RHR",
+      lbl: "Gece HRV",
       val: avgHrv != null ? `${Math.round(avgHrv)} ms` : "--",
       sub: `Dinlenik Nabız: ${avgRhr != null ? `${Math.round(avgRhr)} bpm` : "--"}`,
       color: "var(--cyan)",
@@ -6003,9 +6015,9 @@ function renderYearly({days, acts, from, end}) {
       color: "var(--amber)",
     },
     {
-      lbl: "Zirve VO2 Max",
+      lbl: "En yüksek VO₂ maks",
       val: peakVo2 != null ? peakVo2.toFixed(1).replace(".", ",") : "--",
-      sub: `${monthKeysAsc.length} aylık kapsama`,
+      sub: `${monthKeysAsc.length} ay içinde`,
       color: "var(--emerald)",
     },
   ];

@@ -1416,7 +1416,7 @@ html[data-family="fresh"] #biometric-modal .field[data-saved=true]::before { con
 html[data-family="fresh"] #biometric-modal form > :last-child { order:2; }
 #fs-coach-panel { min-width:0; overflow-wrap:anywhere; }
 #fs-coach-panel:not(:empty) { margin-top:12px; }
-#rep-summary [data-fs=coach][aria-pressed=true] { background:var(--sea-accent); color:var(--sea-bg); }
+#rep-summary [data-fs=coach][aria-pressed=true] > span { color:var(--sea-accent); }
 
 #fr-info:not(:empty), #fr-motion:not(:empty), #fr-next:not(:empty) { display:grid; gap:8px; padding:14px; margin:8px 0; border-radius:14px; background:var(--sea-mint); }
 #fr-options progress { width:100%; height:10px; accent-color:var(--sea-accent); }
@@ -1644,10 +1644,8 @@ html[data-family="fresh"] .home-vitals-opp-btn span { color: var(--sea-muted); }
 /* v388 — Raporlar · Gün üstündeki sabah raporu; eski koç reçetesi Ayrıntılar'da tekrar etmez (sohbet kalır). */
 #rep-summary .fs-ready { display: flex; align-items: baseline; gap: 10px; margin: 0; }
 #rep-summary .fs-ready b { font: 600 2.6rem/1.1 "IBM Plex Sans",sans-serif; color: var(--sea-accent); }
-#rep-summary .fs-headline { font-weight: 600; color: var(--sea-ink); margin-block: 8px 4px; }
 #rep-summary .fs-note { color: var(--sea-muted); font-size: .8rem; margin-block: 6px 0; }
 #rep-summary h4 { margin: 14px 0 2px; font-size: .9rem; }
-#rep-summary .fs-todo { justify-content: flex-start; color: var(--sea-ink); }
 html[data-family="fresh"] #rep-details :is(#ai-daily-blocks,.card-header:has(#ai-headline)) { display: none; }
 /* v389 — Tansiyon listesi: gün başlığı, hizalı satır (saat | değer + cihaz · nabız | sınıf) */
 #cardio-detail .fh-bp-day { margin: 16px 0 2px; font-size: .85rem; color: var(--sea-muted); font-weight: 600; }

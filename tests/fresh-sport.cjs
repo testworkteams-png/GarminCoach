@@ -338,10 +338,10 @@ module.exports = async page => {
     check(!q("[data-fs=coach]") && q("#rep-summary").textContent.includes("5:00 /km"),"Gün ve paket");
     VitalArcPlan.can = key=>key==="daily_ai";
     renderReportSummary();
-    check(document.querySelectorAll("[data-fs=coach]").length===2,"Plus");
+    check(document.querySelectorAll("[data-fs=coach]").length===1,"Plus");
     VitalArcPlan.can = ()=>true;
     renderReportSummary();
-    check(document.querySelectorAll("[data-fs=coach]").length===3,"Pro");
+    check(document.querySelectorAll("[data-fs=coach]").length===2,"Pro");
     for (const b of document.querySelectorAll("[data-fs=coach]")) {
       b.click();
       check(q("#fs-coach-panel #"+b.dataset.val),"Koç paneli "+b.dataset.val);
@@ -351,15 +351,67 @@ module.exports = async page => {
       ai_daily_brief:{headline:"Başlık",morning_coach_note:"Günaydın! Dün gece uykun kısa kaldı ve nabzın biraz yüksek.",strength_prescription:"Ağır setleri ertele. Ek cümle.",evening_walk_plan:"Hava iyi. 30 dk yürüyüş uygun."}},
       ...[1,2,3].map(i=>({log_date:shiftIsoDate(today,-i),rhr:50}))];
     renderReportSummary();
-    const top = q("#rep-summary section");
-    check(top.textContent.includes("Sabah raporu") && top.querySelector(".fs-ready b").textContent==="58" && [...top.querySelectorAll(".fs-todo")].map(x=>x.textContent).join("|")==="Ağır setleri ertele.|30 dk yürüyüş uygun." && top.textContent.includes("↑3 bpm"),"Sabah raporu");
+    const top = q("#rep-summary"), rowOf = name => [...top.querySelectorAll(".mp-rows > *")].find(x=>x.querySelector("span")?.firstChild.textContent===name);
+    check(top.textContent.includes("Sabah raporu") && top.querySelector(".fs-ready b").textContent==="58" && top.querySelector(".rp-say").textContent==="Dinlenik nabzın yüksekti.","Sabah raporu");
+    check(rowOf("Dinlenik nabız").textContent.includes("Her zamankinden 3 bpm yüksek") && rowOf("Dinlenik nabız").querySelector("[data-tone=low]") && !rowOf("Uyku") && !rowOf("HRV"),"Yalnız ölçülen değer, nabızda yükseliş zayıf yön");
+    check(rowOf("Başlık").textContent.includes("yapay zekâ") && rowOf("Başlık").textContent.includes("uykun kısa kaldı") && !top.textContent.includes("Ağır setleri"),"Koç notu ayrı bölümde, ikinci öneri yok");
+    check(rowOf(VitalArcTodaySteps.goal().title),"Raporun adımı Bugün planıyla aynı");
+    renderDashboard();
+    check([...document.querySelectorAll("#baseline-cards .corridor-title")].map(x=>x.textContent).join()==="Dinlenik Nabız","Ölçülmeyen değere Normal yazılmaz");
     top.querySelector("[data-fs=alerts]").click();
     check(!q("#alerts-drawer").classList.contains("hidden"),"Sabah raporundan ikaz");
     q("#alerts-drawer").classList.add("hidden");
     VitalArcPlan.can = ()=>false;
     renderReportSummary();
-    check(!q("#rep-summary .fs-headline") && !q("#rep-summary .fs-todo") && q("#rep-summary .fs-ready"),"Temel sabah raporu");
+    check(!rowOf("Başlık") && !q("[data-fs=coach]") && q("#rep-summary .fs-ready") && rowOf(VitalArcTodaySteps.goal().title),"Temel sabah raporu");
     VitalArcPlan.can = ()=>true;
+    {
+      const NativeDate = Date, keepNow = [state.activities,state.weekly,state.settings];
+      window.Date = class extends NativeDate { constructor(...a) { super(...(a.length ? a : ["2026-12-17T14:00:00+03:00"])); } static now() { return +new NativeDate("2026-12-17T14:00:00+03:00"); } };
+      const at = i => shiftIsoDate("2026-12-17",-i);
+      // Perşembe öğleni: bu hafta uyku 8 sa, geçen hafta 7 sa. Bugünün adımı henüz 900.
+      state.activities = [];
+      state.settings = {...state.settings,goals:{steps_daily:8000}};
+      state.biometrics = Array.from({length:14},(_,i)=>({log_date:at(i),steps:i ? 9000 : 900,sleep_seconds:i<4 ? 28800 : 25200,rhr:i<4 ? 50 : 55,hrv_nightly_avg:60}));
+      state.weekly = {week_start_date:"2026-12-07",ai_executive_summary:"Eski hafta",weekly_schedule:[{day:"Pazartesi",intensity:"Orta",focus:"Yürüyüş",plan:"30 dk"}],wow_deltas:{hrv_avg_ms:60,strength_sessions:0,strength_delta:-2,rhr_avg_bpm:55,rhr_delta_bpm:-1.5,distance_km:14.2}};
+      await switchCeoMode("weekly");
+      check(rowOf("Adım").textContent.includes("9.000") && rowOf("Adım").textContent.includes("benzer"),"Yarım gün ortalamayı düşürmez");
+      check(q(".rp-say").textContent==="Uykun uzadı ve dinlenik nabzın düştü." && rowOf("Dinlenik nabız").querySelector("[data-tone=good]"),"Nabızda düşüş iyi yön "+q(".rp-say").textContent);
+      check(rowOf("Uyku").textContent.includes("Geçen haftadan 1 sa uzun") && q(".rp-top .fs-ready").textContent==="3hareketli gün" && document.querySelectorAll(".rp-days .is-next").length===3,"Hafta özeti ve kalan günler");
+      check(!q("#weekly-schedule-cards").childElementCount,"Geçen haftanın planı gösterilmez");
+      check(!q("#rep-summary").textContent.includes("Eski hafta") && q("#weekly-date-label").textContent.includes("07.12.2026") && q("#weekly-date-label").textContent.includes("Bu haftanın raporu henüz yok"),"Eski rapor kendi haftasıyla anılır");
+      const cards = q("#weekly-wow-grid").textContent;
+      check(cards.includes("14,2 km") && cards.includes("0 seans") && cards.includes("-2 seans") && cards.includes("-1,5 atım/dk") && !cards.includes("Hazırlık") && !cards.includes("+0"),"Eksik fark sıfır yazılmaz");
+      state.biometrics = state.biometrics.map(r=>({...r,sleep_seconds:25200,rhr:55}));
+      await switchCeoMode("weekly");
+      check(q(".rp-say").textContent==="Değerlerin geçen haftayla benzer.","Küçük fark yorumlanmaz");
+      state.biometrics = state.biometrics.slice(0,1);
+      await switchCeoMode("weekly");
+      check(q(".rp-say").textContent==="Geçen haftayla karşılaştıracak kadar kayıt yok." && !rowOf("Uyku").querySelector("small") && !q("#rep-summary [data-tone]"),"Önceki hafta yoksa kıyas yok");
+      // Dönemin ilk günleri: geçmiş tam, karşılaştırma henüz erken.
+      const on = iso => { window.Date = class extends NativeDate { constructor(...a) { super(...(a.length ? a : [iso+"T10:00:00+03:00"])); } static now() { return +new NativeDate(iso+"T10:00:00+03:00"); } };
+        state.biometrics = Array.from({length:45},(_,i)=>({log_date:shiftIsoDate(iso,-i),steps:9000,sleep_seconds:25200,rhr:55})); };
+      for (const [iso,mode,word] of [["2026-12-14","weekly","Hafta"],["2026-12-01","monthly","Ay"]]) {
+        on(iso);
+        await switchCeoMode(mode);
+        check(q(".rp-say").textContent===word+" yeni başladı. Karşılaştırma üç günlük kayıttan sonra gelir.",word+" başı "+q(".rp-say").textContent);
+      }
+      // Gecenin tonunu hedef belirler (hedef 7,5 sa).
+      state.settings = {...state.settings,goals:{sleep_target_hours:7.5}};
+      for (const [night,usual,note,tone,sentence] of [
+        [22200,20400,"Her zamankinden 30 dk uzun, hedefinin altında",null,"Uykun her zamankinden uzundu."],
+        [28800,30600,"Her zamankinden 30 dk kısa",null,"Uykun her zamankinden kısaydı."],
+        [28800,25200,"Her zamankinden 1 sa uzun","good","Uykun her zamankinden uzundu."],
+        [21600,25200,"Her zamankinden 1 sa kısa, hedefinin altında","low","Uykun her zamankinden kısaydı."]]) {
+        state.biometrics = Array.from({length:8},(_,i)=>({log_date:shiftIsoDate("2026-12-01",-i),sleep_seconds:i ? usual : night}));
+        await switchCeoMode("daily");
+        const small = rowOf("Uyku").querySelector("small");
+        check(small.textContent===note && (small.dataset.tone || null)===tone && q(".rp-say").textContent===sentence,"Gece ve hedef "+small.textContent+" "+small.dataset.tone+" "+q(".rp-say").textContent);
+      }
+      window.Date = NativeDate;
+      [state.activities,state.weekly,state.settings] = keepNow;
+      state.ceoMode = "daily";
+    }
     state.biometrics = keepBio;
     renderReportSummary();
     switchCeoMode("daily");
@@ -368,13 +420,8 @@ module.exports = async page => {
     const loadAnnual = loadAnnualReport;
     loadAnnualReport = async () => ({end:t0,from:t0.slice(0,4)+"-01-01",start:shiftIsoDate(t0,-365),until:shiftIsoDate(t0,-365),
       days:state.biometrics,previous:[],acts:state.activities});
-    state.biometrics = [
-      { log_date: shiftIsoDate(t0, -1), sleep_seconds: 28800, steps: 11000 },
-      { log_date: shiftIsoDate(t0, -2), sleep_seconds: 28200, steps: 12000 },
-      { log_date: shiftIsoDate(t0, -3), sleep_seconds: 25200, steps: 4000 },
-      { log_date: shiftIsoDate(t0, -4), sleep_seconds: 24600, steps: 3500 },
-      { log_date: shiftIsoDate(t0, -5), sleep_seconds: 25200, steps: 11500 },
-    ];
+    const nights = Array.from({length:16},(_,i)=>({ log_date: shiftIsoDate(t0, -1-i), sleep_seconds: i%2 ? 25200 : 28800, steps: i%2 ? 12000 : 4000 }));
+    state.biometrics = nights;
     state.activities = [
       { activity_id: 901, activity_type: "walking", activity_name: "Yürüyüş", start_time_local: shiftIsoDate(t0, -2) + "T10:00:00+03:00", duration_seconds: 2400, source_app: "garmin" },
       { activity_id: 902, activity_type: "walking", activity_name: "Yürüyüş", start_time_local: shiftIsoDate(t0, -5) + "T18:00:00+03:00", duration_seconds: 1800, source_app: "com.sec.android.app.shealth" },
@@ -383,23 +430,26 @@ module.exports = async page => {
       document.documentElement.dataset.theme = theme;
       switchCeoMode("daily");
       const ev = q('[data-ufuk-prop="113"]');
-      check(ev && ev.textContent.includes("Yürüyüş olan günler") && ev.querySelector(".ufuk-ev-acc"), "Ufuk 113 dolu " + theme);
+      check(ev && ev.textContent.includes("Hareketli günlerin gecesinde ortalama") && ev.textContent.includes("birinin ötekine yol açtığını göstermez") && ev.querySelector(".ufuk-ev-acc"), "Ufuk 113 dolu " + theme);
       check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 113 taşma " + theme);
       await switchCeoMode("yearly");
       const yr = q('[data-ufuk-prop="115"]');
       check(yr && yr.textContent.includes("En hareketli ay") && yr.textContent.includes("En uzun seri") && yr.textContent.includes("Yürüyüş") && yr.querySelectorAll(".ufuk-yr-col").length === 12, "Ufuk 115 dolu " + theme);
       check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 115 taşma " + theme);
     }
-    state.biometrics = [{ log_date: t0, sleep_seconds: 25200, steps: 5000 }];
     state.activities = [];
+    state.biometrics = nights.slice(0, 13);
     switchCeoMode("daily");
-    check(q('[data-ufuk-prop="113"]').textContent.includes("en az 2'şer gece"), "Ufuk 113 yetersiz veri");
+    check(!q('[data-ufuk-prop="113"]'), "Az geceyle bulgu yazılmaz");
+    state.biometrics = nights.map(r => ({ ...r, sleep_seconds: 25200 + r.steps / 40 }));
+    switchCeoMode("daily");
+    check(!q('[data-ufuk-prop="113"]'), "Birkaç dakikalık fark bulgu değildir");
     [state.biometrics, state.activities, state.ceoMode] = [keepBioU, keepActU, keepModeU];
     switchCeoMode("daily");
     for (const mode of ["weekly","monthly","yearly","daily"]) {
       await switchCeoMode(mode);
       check(q("#rep-details .coach-chat-box") && q("#rep-details #ai-daily-insight-card"),"Koç dönüşü");
-      check(q("#rep-summary").textContent.includes("00:50:00"),"Dönem "+mode);
+      check(q("#rep-summary").textContent.includes("50 dk"),"Dönem "+mode);
     }
     loadAnnualReport = loadAnnual;
     const profile = window.__VA_SETTINGS;

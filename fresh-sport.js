@@ -1108,48 +1108,94 @@ window.VitalArcSport = (() => {
   }
 
 
-  // v388 — Sabah raporu: karar (hazırlık + başlık), kişisel 14 gün ortancasına göre ölçüler, en fazla 3 öneri, tek satır ikaz.
-  // Koç metninin tamamı katlanır alanda. Eski 4 alanlı özetle uyumlu: öneriler cümle kırpmayla çıkarılır.
-  const sentences = t => String(t||"").trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  // v585 — Dört rapor aynı sırayı izler: ne oldu, bugün ne yapmalı, neden (değerler). Fark kişinin kendi değerine göredir;
+  // tolerans altı "benzer" sayılır, renk ölçümün iyi yönünü izler (nabızda düşüş iyidir).
+  const measures = {
+    steps:{name:"Adım",view:"today_live",fmt:v=>whole(v),better:1,more:"fazla",less:"az",up:"adımın arttı",down:"adımın azaldı"},
+    sleep_seconds:{name:"Uyku",view:"sleep",fmt:spell,tol:900,better:1,more:"uzun",less:"kısa",up:"uykun uzadı",down:"uykun kısaldı",high:"uykun her zamankinden uzundu",low:"uykun her zamankinden kısaydı"},
+    rhr:{name:"Dinlenik nabız",view:"hr",fmt:v=>whole(v," bpm"),tol:2,better:-1,more:"yüksek",less:"düşük",up:"dinlenik nabzın yükseldi",down:"dinlenik nabzın düştü",high:"dinlenik nabzın yüksekti",low:"dinlenik nabzın düşüktü"},
+    hrv_nightly_avg:{name:"HRV",view:"hrv",fmt:v=>whole(v," ms"),tol:3,better:1,more:"yüksek",less:"düşük",up:"HRV yükseldi",down:"HRV düştü",high:"HRV yüksekti",low:"HRV düşüktü"},
+    body_battery_max:{name:"Sabah enerjisi",view:"bb",fmt:v=>whole(v," / 100"),gap:v=>whole(v," puan"),tol:5,better:1,more:"yüksek",less:"düşük",high:"sabah enerjin yüksekti",low:"sabah enerjin düşüktü"}
+  };
+  // eras: karşılaştırılan dönemin adı, [-den hâli, -le hâli]
+  const eras = {daily:["Her zamankinden",""],weekly:["Geçen haftadan","Geçen haftayla"],monthly:["Geçen aydan","Geçen ayla"],yearly:["Geçen yıldan","Geçen yılla"]};
+  function compare(key,now,ref,mode) {
+    const m = measures[key];
+    if (!known(now)) return null;
+    if (!known(ref)) return {key,text:mode==="daily" ? "Karşılaştırma için kayıt yetersiz" : "Karşılaştırma için 3 ortak gün gerekir",tone:0};
+    const d = Math.round(now)-Math.round(ref);
+    // Gecenin iyi mi kısa mı olduğuna hedef karar verir: hep kısa uyuyan birinde biraz uzun gece övülmez.
+    const met = mode!=="daily" || key!=="sleep_seconds" || now>=getUserGoals().sleepH*3600-m.tol, goal = met ? "" : ", hedefinin altında";
+    if (Math.abs(d)<(m.tol || Math.max(300,ref*.1))) return {key,text:(mode==="daily" ? "Her zamanki gibi" : eras[mode][1]+" benzer")+goal,tone:0,known:true};
+    const good = Math.sign(d)*m.better, clash = mode==="daily" && key==="sleep_seconds" && (good>0)!==met;
+    return {key,text:`${eras[mode][0]} ${(m.gap || m.fmt)(Math.abs(d))} ${d>0 ? m.more : m.less}${goal}`,tone:clash ? 0 : good,
+      say:mode==="daily" ? (d>0 ? m.high : m.low) : (d>0 ? m.up : m.down),known:true};
+  }
+  // Tek cümle: önce iyi giden, sonra zayıf kalan. Yalnız ölçülen farktan yazılır.
+  function say(list,mode,young) {
+    const seen = list.filter(c=>c?.known), pick = t => seen.filter(c=>c.tone===t).slice(0,2).map(c=>c.say);
+    if (!seen.length) {
+      for (const c of list) if (c) c.text = "";  // üstteki cümle söylüyor, her satırda yinelenmez
+      if (young) return {weekly:"Hafta",monthly:"Ay",yearly:"Yıl"}[mode]+" yeni başladı. Karşılaştırma üç günlük kayıttan sonra gelir.";
+      return !list.some(Boolean) ? "Bu dönemde kayıt yok." : mode==="daily" ? "Karşılaştırma için birkaç gün daha kayıt gerekiyor." : eras[mode][1]+" karşılaştıracak kadar kayıt yok.";
+    }
+    const good = pick(1), bad = pick(-1), plain = pick(0).filter(Boolean);
+    if (!good.length && plain.length) good.push(...plain);  // hedefle çelişen gece: övülmez, yalnız söylenir
+    if (!good.length && !bad.length) return mode==="daily" ? "Değerlerin her zamanki gibi." : `Değerlerin ${eras[mode][1].toLocaleLowerCase("tr-TR")} benzer.`;
+    const text = [good.length && names(good),bad.length && names(bad)].filter(Boolean).join(", ama ")+".";
+    return text[0].toLocaleUpperCase("tr-TR")+text.slice(1);
+  }
+  const tone = c => c?.tone ? ` data-tone="${c.tone>0 ? "good" : "low"}"` : "";
+  const more = (title,note,value,body,c) => `<details class="rp-row"><summary><span>${esc(title)}${note ? `<small${tone(c)}>${esc(note)}</small>` : ""}</span>${value ? `<b>${esc(value)}</b>` : ""}<i aria-hidden="true">›</i></summary><div>${body}</div></details>`;
+  const dayName = (iso,part = {day:"numeric",month:"long"}) => new Date(iso+"T12:00:00").toLocaleDateString("tr-TR",part);
+  const span = (from,to) => from===to ? dayName(from) : from.slice(0,7)===to.slice(0,7) ? Number(from.slice(8))+" – "+dayName(to) : dayName(from)+" – "+dayName(to);
+
+  // Günün adımı Bugün ekranındaki planla aynıdır; rapor ikinci bir öneri üretmez.
+  function step() {
+    const plan = VitalArcTodaySteps.goal();
+    return plan ? line(plan.title,plan.done && plan.goal ? `Bugünkü hedefin tamam, ${plan.min} dk hareket ettin.` : plan.why) : "";
+  }
+
   function morning() {
     const rows = recent(15), now = rows.find(r=>r.log_date===today());
-    if (!now) return "";
+    const title = `<h3>Sabah raporu</h3><small>${esc(dayName(today(),{day:"numeric",month:"long",weekday:"long"}))}</small>`;
+    if (!now) return `<section class="fm-card rp-top">${title}<p class="rp-say">Bugünün verisi henüz gelmedi.</p><p class="fs-note">Saatin eşitlenince rapor burada hazır olur.</p></section>`+lines("Bugün",[step()].filter(Boolean));
     const base = rows.filter(r=>r!==now);
     const median = key => {
-      const v = base.map(r=>r[key]).filter(known).map(Number).sort((x,y)=>x-y);
+      const v = base.map(r=>r[key]).filter(x=>known(x) && x>0).map(Number).sort((x,y)=>x-y);
       return v.length>=3 ? v[Math.floor(v.length/2)] : null;
     };
-    const hm = s => { const m = Math.round(s/60); return Math.floor(m/60)+" sa "+String(m%60).padStart(2,"0")+" dk"; };
-    const metrics = [["sleep_seconds","Uyku",hm,60," dk",15],["rhr","Dinlenik nabız",v=>num(v," bpm"),1," bpm",1],
-      ["hrv_nightly_avg","HRV",v=>num(v," ms"),1," ms",2],["body_battery_max","Vital Enerji",v=>num(v," / 100"),1,"",5]];
-    const values = metrics.filter(([key])=>known(now[key])).map(([key,name,fmt,div,unit,tol])=>{
-      const m = median(key), d = m==null ? null : Math.round((now[key]-m)/div);
-      const delta = d==null ? "" : Math.abs(d)<tol ? " · normalinde" : " · "+(d>0?"↑":"↓")+Math.abs(d)+unit;
-      return row(name,fmt(now[key])+delta);
-    }).join("");
+    const list = ["sleep_seconds","rhr","hrv_nightly_avg","body_battery_max"].filter(k=>known(now[k]) && now[k]>0).map(k=>compare(k,now[k],median(k),"daily"));
     const score = known(now.readiness_score) ? Math.round(now.readiness_score) : null;
-    const brief = ai("daily_ai") ? now.ai_daily_brief : null;
-    const reason = brief && brief.source!=="LOCAL_DETERMINISTIC" ? sentences(brief.morning_coach_note).find(x=>x.length>=30) : "";
-    const actions = !brief ? [] : Array.isArray(brief.actions) ? brief.actions.slice(0,3) :
-      [sentences(brief.strength_prescription)[0],sentences(brief.evening_walk_plan).find(x=>/yürüyüş|esneme|koşu|egzersiz|dinlen/i.test(x))].filter(Boolean);
     const flags = Array.isArray(now.red_flags) ? now.red_flags : [];
     const groups = groupAlertItems([...flags.map(f=>({flag:f,itemCrit:f?.severity==="CRITICAL"})),
       ...(window.VitalArcCardio?.getActiveAlerts?.()||[]).map(a=>({cardio:true,itemCrit:a.level==="critical",head:a.title+": "}))]);
-    const notes = brief ? [["Durum",brief.morning_coach_note],["Antrenman",brief.strength_prescription],["Akşam",brief.evening_walk_plan]]
-      .filter(([,t])=>t).map(([k,t])=>`<p><b>${esc(k)}</b> · ${esc(t)}</p>`).join("") : "";
-    const morningGrid = `<div class="ufuk-morning-grid">` +
-        `<div class="ufuk-morning-tile"><span>Hazırlık</span><strong>${score!=null ? score : "—"}</strong></div>` +
-        `<div class="ufuk-morning-tile"><span>Uyku</span><strong>${known(now.sleep_seconds) ? hm(now.sleep_seconds) : "—"}</strong></div>` +
-        `<div class="ufuk-morning-tile"><span>Nabız</span><strong>${known(now.rhr) ? num(now.rhr," bpm") : "—"}</strong></div>` +
-        `</div>`;
-    return card("Sabah raporu · "+fmtDateDmy(today()),
+    const alert = groups.length ? line(VitalArcHealthDetail.alertTitle(groups[0]),(groups.length>1 ? (groups.length-1)+" ikaz daha · " : "")+"Nedenini ve ne yapabileceğini gör",{action:"alerts"}) : "";
+    const summary = list.length ? say(list,"daily") : "Gece verin henüz gelmedi.";
+    const value = (c,v) => `<button type="button" data-fs="measure" data-val="${measures[c.key].view}"><span>${measures[c.key].name}${c.text ? `<small${tone(c)}>${esc(c.text)}</small>` : ""}</span><b>${esc(v)}</b><i aria-hidden="true">›</i></button>`;
+    const goal = getUserGoals().steps, pct = known(now.steps) ? Math.floor(100*now.steps/goal) : null;
+    // Gün sürerken adım dünün toplamıyla kıyaslanmaz, hedefe göre yazılır.
+    const steps = pct==null ? "" : value({key:"steps",text:pct>=100 ? "Günlük hedefin tamam" : `Hedefinin %${pct} kadarı`,tone:pct>=100 ? 1 : 0},whole(now.steps));
+    return `<section class="fm-card rp-top">${title}`+
       (score!=null ? `<p class="fs-ready"><b>${score}</b><span>${esc(readinessLabel(score))}</span></p>` : "")+
-      (brief?.headline ? `<p class="fs-headline">${esc(brief.headline)}</p>` : "")+(reason ? `<p>${esc(reason)}</p>` : "")+
-      morningGrid+
-      (values ? values+'<p class="fs-note">Oklar son 14 günün ortancasına göre.</p>' : "")+
-      (actions.length ? "<h4>Bugün</h4>"+actions.map(x=>`<div class="fh-row fs-todo">${esc(x)}</div>`).join("") : "")+
-      (groups.length ? btn("alerts","⚠ "+VitalArcHealthDetail.alertTitle(groups[0])+(groups.length>1?" · +"+(groups.length-1)+" ikaz":"")+" · İncele ›") : "")+
-      (notes ? fold("Koç notunun tamamı",notes) : ""));
+      `<p class="rp-say">${esc(summary)}</p></section>`+
+      (alert ? `<section class="fm-card mp-rows rp-alert">${alert}</section>` : "")+
+      lines("Bugün",[step()].filter(Boolean))+
+      lines("Değerlerin",[...list.map(c=>value(c,measures[c.key].fmt(now[c.key]))),steps].filter(Boolean))+
+      (list.some(c=>c.known) ? '<p class="fs-foot">Son 14 günün ortanca değeriyle karşılaştırıldı.</p>' : "");
+  }
+
+  // Yapay zekânın yazdıkları tek bölümde durur, ölçülen değerlerle karışmaz.
+  function coachRows() {
+    if (!ai("daily_ai")) return "";
+    const brief = (state.biometrics || []).find(r=>r.log_date===today())?.ai_daily_brief;
+    // Notun antrenman ve yürüyüş satırları yazılmaz: öneri tek yerde, yukarıdaki Bugün bölümünde.
+    const notes = brief?.morning_coach_note ? `<p>${esc(brief.morning_coach_note)}</p>` : "";
+    return lines("VitalArc Koç",[
+      brief?.headline && notes && more(brief.headline,"Sabah notu"+(brief.source==="LOCAL_DETERMINISTIC" ? "" : " · yapay zekâ"),"",notes),
+      line("Günün özeti","Son 14 günün gidişatı",{action:"coach",value:"ai-daily-insight-card"}),
+      ai("ai_coach") && line("Koça sor","Uyku, nabız ve antrenman verine göre yanıtlar",{action:"coach",value:"coach-question-input"})
+    ].filter(Boolean))+'<div id="fs-coach-panel"></div>';
   }
 
   function ufukCoachEvidence() {
@@ -1178,22 +1224,14 @@ window.VitalArcSport = (() => {
       const entry = { date: d, prev, sleep_seconds: Number(r.sleep_seconds), prevActs, prevSteps, isWalk };
       (isWalk ? walkDays : otherDays).push(entry);
     }
-    if (walkDays.length < 2 || otherDays.length < 2) {
-      return `<section class="fm-card ufuk-ev-card" data-ufuk-prop="113">
-        <div class="ufuk-ev-kicker">Koçun önerisi · Uyku düzeni</div>
-        <h3>Bu öneri nereden geliyor?</h3>
-        <p class="ufuk-ev-note">Yürüyüş olan ve olmayan en az 2'şer gece yüklendiğinde uyku karşılaştırması burada görünür.</p>
-      </section>`;
-    }
+    // Az gece ya da birkaç dakikalık fark bulgu sayılmaz.
+    if (walkDays.length < 7 || otherDays.length < 7) return "";
     const hm = s => { const m = Math.round(s / 60); return Math.floor(m / 60) + " sa " + String(m % 60).padStart(2, "0") + " dk"; };
     const avgWalk = Math.round(sum(walkDays, "sleep_seconds") / walkDays.length);
     const avgOther = Math.round(sum(otherDays, "sleep_seconds") / otherDays.length);
     const diffMin = Math.round((avgWalk - avgOther) / 60);
-    const headline = diffMin === 0
-      ? "İki grupta ortalama uyku süren aynı."
-      : diffMin > 0
-        ? `Yürüyüş/aktivite olan günlerden sonra ortalama +${diffMin} dk daha uzun uyudun.`
-        : `Diğer günlerden sonra ortalama +${Math.abs(diffMin)} dk daha uzun uyudun.`;
+    if (Math.abs(diffMin) < 10) return "";
+    const headline = `Hareketli günlerin gecesinde ortalama ${Math.abs(diffMin)} dk daha ${diffMin > 0 ? "uzun" : "kısa"} uyudun.`;
     const sample = [...walkDays, ...otherDays]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 10)
@@ -1216,18 +1254,18 @@ window.VitalArcSport = (() => {
     const rhrOf = list => list.map(x => Number(bioMap.get(x.date)?.rhr)).filter(v => Number.isFinite(v) && v > 0);
     const rw = rhrOf(walkDays), ro = rhrOf(otherDays);
     const crossHtml = rw.length >= 2 && ro.length >= 2
-      ? `<div class="ufuk-ev-cross">Gece nabzı · ${Math.round(rw.reduce((a, b) => a + b, 0) / rw.length)} vs ${Math.round(ro.reduce((a, b) => a + b, 0) / ro.length)} bpm</div>`
+      ? `<div class="ufuk-ev-cross">Dinlenik nabız · ${Math.round(rw.reduce((a, b) => a + b, 0) / rw.length)} ve ${Math.round(ro.reduce((a, b) => a + b, 0) / ro.length)} bpm</div>`
       : "";
     return `<section class="fm-card ufuk-ev-card" data-ufuk-prop="113">
-      <div class="ufuk-ev-kicker">Koçun önerisi · Uyku düzeni</div>
-      <h3>Bu öneri nereden geliyor?</h3>
-      <p class="ufuk-ev-lead">${esc(headline)}</p>
+      <div class="ufuk-ev-kicker">Senin verinden · Son 60 gün</div>
+      <h3>${esc(headline)}</h3>
       ${crossHtml}
       <div class="ufuk-ev-pair">
-        <div class="ufuk-ev-box is-on"><span>Yürüyüş olan günler</span><strong>${hm(avgWalk)}</strong><small>${walkDays.length} gece</small>${evBars(walkDays)}</div>
+        <div class="ufuk-ev-box is-on"><span>Hareketli günler</span><strong>${hm(avgWalk)}</strong><small>${walkDays.length} gece</small>${evBars(walkDays)}</div>
         <div class="ufuk-ev-box"><span>Diğer günler</span><strong>${hm(avgOther)}</strong><small>${otherDays.length} gece</small>${evBars(otherDays)}</div>
       </div>
-      <details class="ufuk-ev-acc"><summary>Dayanaklar · son ${Math.min(10, walkDays.length + otherDays.length)} gece</summary><div class="ufuk-ev-list">${sample}</div></details>
+      <details class="ufuk-ev-acc"><summary>Son 10 gece</summary><div class="ufuk-ev-list">${sample}</div></details>
+      <p class="ufuk-ev-note">Hareketli gün: antrenman, yürüyüş ya da adım hedefi. Birlikte görülmeleri birinin ötekine yol açtığını göstermez.</p>
     </section>`;
   }
 
@@ -1240,6 +1278,7 @@ window.VitalArcSport = (() => {
         <p class="ufuk-ev-note">Yıllık ritim için en az bir ölçüm veya seans gerekli.</p>
       </section>`;
     }
+    const LONG = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
     const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
     const monthTotals = Array(12).fill(null);
     const goalSteps = getUserGoals().stepsBase || 10000;
@@ -1293,9 +1332,9 @@ window.VitalArcSport = (() => {
       <div class="ufuk-ev-kicker">Yılın öne çıkanları · ${esc(yr)}</div>
       <h3>Yılın ritmi</h3>
       <div class="ufuk-yr-grid">
-        <div class="ufuk-yr-stat"><span>En hareketli ay</span><strong>${bestMonthIdx >= 0 ? MONTHS[bestMonthIdx] : "—"}</strong><small>${bestMonthIdx >= 0 ? num(maxMonth, " adım") : "Veri yok"}</small></div>
+        <div class="ufuk-yr-stat"><span>En hareketli ay</span><strong>${bestMonthIdx >= 0 ? LONG[bestMonthIdx] : "—"}</strong><small>${bestMonthIdx >= 0 ? num(maxMonth, " adım") : "Veri yok"}</small></div>
         <div class="ufuk-yr-stat"><span>En uzun seri</span><strong>${esc(streakVal)}</strong><small>${esc(streakSub)}</small></div>
-        <div class="ufuk-yr-stat"><span>En sık etkinlik</span><strong>${topSport ? esc(topSport[0]) : "—"}</strong><small>${topSport ? `${topSport[1].count} seans · ${duration(topSport[1].sec)}` : "Seans yok"}</small></div>
+        <div class="ufuk-yr-stat"><span>En sık etkinlik</span><strong>${topSport ? esc(topSport[0]) : "—"}</strong><small>${topSport ? `${topSport[1].count} seans · ${spell(topSport[1].sec)}` : "Seans yok"}</small></div>
       </div>
       <div class="ufuk-yr-bars" aria-label="Aylık adım ritmi">${bars}</div>
       ${srcHtml}
@@ -1326,47 +1365,55 @@ window.VitalArcSport = (() => {
     const period = (first,last) => (state.biometrics||[]).filter(r=>r.log_date>=first && r.log_date<=last);
     const cur = annual?.days || period(from,end), prev = annual?.previous || period(start,until);
     const acts = annual?.acts || state.activities.filter(a=>day(a)>=from && day(a)<=end);
-    const range = (f,t)=>fmtDateDmy(f)+(f===t?"":" – "+fmtDateDmy(t));
-    const metrics = [["steps","Adım",""],["sleep_seconds","Uyku",""],["rhr","Dinlenik nabız"," bpm"],["hrv_nightly_avg","Gece HRV"," ms"]];
-    let highlight = "";
-    const comparisons = metrics.map(([key,name,unit])=>{
-      const fmt = v=>key==="sleep_seconds"?duration(v):num(v,unit);
-      const a = cur.filter(r=>known(r[key])), b = prev.filter(r=>known(r[key]));
-      const previousDays = new Map(b.map(r=>[r.log_date,r]));
-      const previousDate = date => annual ? start.slice(0,4)+date.slice(4)
-        : shiftIsoDate(start,(Date.parse(date)-Date.parse(from))/86400000);
-      const matched = a.map(r=>[r,previousDays.get(previousDate(r.log_date))]).filter(pair=>pair[1]);
+    const moving = acts.filter(isDailyMovement).length;
+    const training = acts.length ? more("Antrenman",acts.length+" seans"+(moving ? ` · ${moving} tanesi günlük hareket` : ""),spell(sum(acts,"duration_seconds")),sessions(acts,!!annual)) : "";
+    document.querySelector("#rep-details .rep-details-sum small").textContent = {daily:"Hazırlık dökümü, kişisel aralıklar ve grafikler",weekly:"Haftalık rapor, hedefler ve plan",monthly:"Aylık rapor, takvim ve hedefler",yearly:"Ay ay döküm ve grafik"}[mode];
+    if (mode==="daily") {
+      box.innerHTML = morning()+(training ? `<section class="fm-card mp-rows">${training}</section>` : "")+coachRows()+finding()+ufukCoachEvidence();
+      if (coachView) coachPane(coachView);
+      return;
+    }
+    const previousDate = date => annual ? start.slice(0,4)+date.slice(4) : shiftIsoDate(start,(Date.parse(date)-Date.parse(from))/86400000);
+    const list = Object.keys(measures).filter(k=>k!=="body_battery_max").map(key=>{
+      const m = measures[key], b = new Map(prev.filter(r=>known(r[key])).map(r=>[r.log_date,r]));
+      const all = cur.filter(r=>known(r[key]));
+      // Yarım kalan bugünün adımı haftanın ve ayın ortalamasını düşürmesin.
+      const a = key==="steps" && !annual && all.length>1 ? all.filter(r=>r.log_date!==today()) : all;
+      const matched = a.map(r=>[r,b.get(previousDate(r.log_date))]).filter(pair=>pair[1]);
       const left = average(matched.map(pair=>pair[0]),key), right = average(matched.map(pair=>pair[1]),key);
-      const valid = matched.length>=(mode==="daily"?1:3);
-      const daily = mode==="daily";  // v388 — Günde "ortak gün/dönem" dili yerine dünle kıyas.
-      const trend = valid ? (left===right?(daily?"Dünle aynı":"Aynı"):left>right?(daily?"Dünden yüksek":"Daha yüksek"):(daily?"Dünden düşük":"Daha düşük")) : (daily?"Dün kaydı yok":"Ortak gün yetersiz");
-      if (!highlight && valid && left!==right) highlight = row(daily ? name : name+" · "+matched.length+" ortak gün",fmt(Math.abs(left-right))+" "+trend.toLocaleLowerCase("tr-TR"));
-      const field = {steps:"steps",rhr:"rhr",sleep_seconds:"sleep",hrv_nightly_avg:"hrv"}[key];
+      const c = compare(key,average(a,key),null,mode);
+      return {m,key,a,matched,left,right,c:c && matched.length>=3 ? {...compare(key,left,right,mode)} : c};
+    });
+    const field = {steps:"steps",rhr:"rhr",sleep_seconds:"sleep",hrv_nightly_avg:"hrv"};
+    const summary = say(list.map(x=>x.c),mode,n<3 && prev.length>0);  // satır notlarını da belirler, satırlardan önce kurulur
+    const values = list.filter(x=>x.a.length).map(({m,key,a,matched,left,right,c})=>{
       const sourceNames = r => {
-        const names = (r.field_sources || extra(r).field_sources)?.[field]?.s;
+        const names = (r.field_sources || extra(r).field_sources)?.[field[key]]?.s;
         return Array.isArray(names) ? names.map(activitySourceLabel).filter(Boolean).join(" + ") : "";
       };
-      const byDay = matched.map(([x,y])=>row(range(x.log_date,x.log_date)+" / "+fmtDateDmy(y.log_date),fmt(x[key])+" / "+fmt(y[key]))).join("");
       const max = Math.max(1,...a.map(r=>r[key]));
-      const graph = [...a].reverse().map(r=>row([fmtDateDmy(r.log_date),sourceNames(r)].filter(Boolean).join(" · "),fmt(r[key]))+`<progress aria-label="${name}" value="${Number(r[key])}" max="${max}"></progress>`).join("");
-      return fold(name+" · "+fmt(average(a,key))+(daily ? "" : " · "+a.length+" gün")+(valid ? " · "+trend : ""),trend+
-        (valid?row(daily ? "Bugün / dün" : (annual ? "Aynı tarih · " : "Aynı sıra · ")+matched.length+" gün",fmt(left)+" / "+fmt(right)):"")+
-        (graph?fold("Grafikte incele",graph+(byDay?fold("Gün gün karşılaştır",byDay):"")):"Kayıt yok."));
-    }).join("");
-    const sessionSummary = acts.length ? acts.length+" seans · "+duration(sum(acts,"duration_seconds")) : "Yüklü seans yok";
-    const logged = cur.filter(r=>known(r.steps));
-    const goals = getUserGoals();
-    const achieved = logged.filter(r=>r.steps>=(r.log_date===today()?goals.steps:goals.stepsBase)).length;
-    const goalDays = mode==="weekly" && logged.length ? row("Bugünkü hedeflerle · adım",achieved+" / "+logged.length+" kayıtlı gün") : "";
-    const coach = mode==="daily" && ai("daily_ai") ? card("VitalArc Koç · "+fmtDateDmy(end),btn("coach","Özet","ai-daily-insight-card")+
-      btn("coach","Ölçümler","fs-measures")+(ai("ai_coach")?btn("coach","Sohbet","coach-question-input"):"")+'<div id="fs-coach-panel"></div>'):"";
-    box.innerHTML = (mode==="daily"?morning()+finding():"")+
-      (mode==="daily" ? ufukCoachEvidence() : "")+
-      (mode==="yearly" ? ufukYearlyRhythm(annual) : "")+
-      card(range(from,end),(annual ? row("Ölçüm kaydı",cur.length+" / "+(n+1)+" gün")+
-        row("Önceki yıl",prev.length+" kayıtlı gün") : "")+goalDays+highlight+`<strong>${sessionSummary}</strong>`+
-      (acts.length?fold(annual ? "Seansları incele" : "Yüklü seansları incele",sessions(acts,!!annual)):"")+"<p>"+(mode==="daily" ? "Dünle karşılaştırma" : "Günlük ortalamalar · Önceki dönem "+range(start,until))+'</p><div id="fs-measures">'+comparisons+'</div>')+coach;
-    if (coachView) coachPane(coachView);
+      const graph = [...a].reverse().map(r=>row([fmtDateDmy(r.log_date),sourceNames(r)].filter(Boolean).join(" · "),m.fmt(r[key]))+`<progress aria-label="${m.name}" value="${Number(r[key])}" max="${max}"></progress>`).join("");
+      const byDay = matched.map(([x,y])=>row(fmtDateDmy(x.log_date)+" / "+fmtDateDmy(y.log_date),m.fmt(x[key])+" / "+m.fmt(y[key]))).join("");
+      return more(m.name,c.text,m.fmt(average(a,key)),
+        (c.known ? row("Aynı günlerin ortalaması · "+matched.length+" ortak gün",m.fmt(left)+" / "+m.fmt(right)) : "")+
+        fold("Gün gün · "+a.length+" gün",graph)+(byDay ? fold(eras[mode][1]+" gün gün",byDay) : ""),c);
+    });
+    const goal = getUserGoals().stepsBase, trained = new Set(acts.filter(a=>!isDailyMovement(a)).map(day)), byDate = new Map(cur.map(r=>[r.log_date,r]));
+    const active = d => trained.has(d) || Number(byDate.get(d)?.steps)>=goal;
+    const last = annual ? end : mode==="weekly" ? shiftIsoDate(from,6) : shiftIsoDate(shiftIsoDate(from,31).slice(0,7)+"-01",-1);
+    const days = annual ? [] : Array.from({length:Math.round((Date.parse(last)-Date.parse(from))/86400000)+1},(_,i)=>shiftIsoDate(from,i));
+    const count = days.filter(d=>d<=end && active(d)).length;
+    const names7 = ["P","S","Ç","P","C","C","P"], lead = days.length ? (new Date(from+"T12:00:00Z").getUTCDay()+6)%7 : 0;
+    const grid = days.length ? `<div class="rp-days${mode==="monthly" ? " is-month" : ""}" role="img" aria-label="${days.length} günün ${count} tanesi hareketli">${mode==="monthly" ? "<i></i>".repeat(lead) : ""}${days.map((d,i)=>
+      `<span class="${[d>end ? "is-next" : active(d) ? "is-on" : "",d===today() ? "is-today" : ""].filter(Boolean).join(" ")}">${mode==="weekly" ? names7[i] : Number(d.slice(8))}</span>`).join("")}</div>${count ? '<p class="fs-note">Dolu günlerde adım hedefine ulaştın ya da antrenman yaptın.</p>' : ""}` : "";
+    const heading = {weekly:"Bu hafta",monthly:"Bu ay",yearly:"Bu yıl"}[mode];
+    box.innerHTML = `<section class="fm-card rp-top"><h3>${heading}</h3><small>${annual ? esc(fmtDateDmy(from)+" – "+fmtDateDmy(end)) : esc(span(from,end))}</small>`+
+      (annual ? "" : count ? `<p class="fs-ready"><b>${count}</b><span>hareketli gün</span></p>` : '<p class="fs-ready"><span>Henüz hareketli gün yok</span></p>')+
+      `<p class="rp-say">${esc(summary)}</p>${grid}</section>`+
+      (annual ? ufukYearlyRhythm(annual) : "")+
+      (mode==="weekly" ? lines("Bugün",[step()].filter(Boolean)) : "")+
+      lines("Günlük ortalaman",[...values,training].filter(Boolean))+
+      (annual ? `<p class="fs-foot">${cur.length} / ${n+1} günün kaydı var.${prev.length ? ` Geçen yıldan ${prev.length} gün.` : ""}</p>` : "");
   }
 
 
@@ -1550,6 +1597,7 @@ window.VitalArcSport = (() => {
       window.switchWorkoutSubTab("history");
       window.scrollTo(0,0);
     }
+    if (fs==="measure") openMeasureDetail(val,"","Raporlar");
     if (fs==="vo2") openMeasureDetail("vo2","","Antrenman");
     if (fs==="record") recordFilter = val;
     if (["day","record","part","fold"].includes(fs)) list(state.workoutSubTab);
@@ -1560,7 +1608,7 @@ window.VitalArcSport = (() => {
     if (fs==="coach" && ai(val==="coach-question-input"?"ai_coach":"daily_ai")) {
       coachPane(val);
       if (val==="ai-daily-insight-card" && !el(val).classList.contains("is-open")) window.toggleAiInsightAccordion();
-      el("fs-coach-panel").parentElement.scrollIntoView({block:"start"});
+      el("fs-coach-panel").scrollIntoView({block:"start"});
       if (val==="coach-question-input") el(val).focus();
     }
     const a = state.activities.find(x=>Number(x.activity_id)===Number(state.selectedActivityId));
