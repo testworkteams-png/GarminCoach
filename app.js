@@ -2017,7 +2017,7 @@ function renderHomeLiveCockpit(latest) {
     window.VitalArcHealthHub?.render?.();
     window.VitalArcTodaySteps?.render?.();
     vitalCatalog.bp = {key:"bp", label:"Tansiyon", val:bpSum.hasData ? `${bpSum.systolic}/${bpSum.diastolic}` : "—",
-      sub:bpSum.hasData ? bpSum.dateShort : "Veri bekleniyor", subColor:"var(--sea-muted)"};
+      sub:bpSum.hasData ? bpSum.dateShort : state.bpLoadError === false ? "Ölçüm ekle ›" : "Veri bekleniyor", subColor:"var(--sea-muted)"};
     if (bpSum.hasData) {
       const device = VitalArcCardio.bpDevice(VitalArcCardio.getBpLogs()[0]).short;
       vitalCatalog.bp.sub = [device, bpSum.dateShort].filter(Boolean).join(" · ");

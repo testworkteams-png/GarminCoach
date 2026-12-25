@@ -313,6 +313,7 @@
         const dev = C().bpDevice?.(C().getBpLogs?.()[0])?.short;
         return [dev, `${bp.systolic}/${bp.diastolic}`].filter(Boolean).join(" · ");
       }
+      if (state.bpLoadError === false) return "Henüz ölçüm yok";
     }
     if (key === "ecg") {
       const ecg = C().getLatestSummary?.()?.ecg;

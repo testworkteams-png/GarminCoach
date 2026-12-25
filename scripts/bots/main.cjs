@@ -41,6 +41,8 @@ function judge(dev, key, exp, db, scr) {
   const known = dev.gives[key][0] === "no" ? "Gelmeyen veri" : "Gelip gelmediği doğrulanmayan veri";
   if (waiting.length) return ["bekletiyor", `${known} için ${[...new Set(waiting)].join(" ve ")} ekranında "Veri bekleniyor" yazıyor, ${why}`];
   if (WHY.test(r.detail)) return ["anlatiyor", "Gelmiyor, nedeni ayrıntıda yazıyor"];
+  const said = scr.tiles.find(([, id, t]) => (TILES[key] || []).includes(id) && /göndermiyor|izin kapalı|ölçüm ekle/i.test(t));
+  if (said) return ["anlatiyor", "Gelmiyor, nedeni ya da ne yapılacağı ekranda yazıyor"];
   // SpO₂ ile solunum aynı satırı paylaşır. Satırda ötekinin değeri yazıyorsa satır boş değildir.
   if (!r.row || (["spo2", "resp"].includes(key) && /\d/.test(r.value || ""))) return ["gizli", `Gelmiyor, satır gizli, ${why}`];
   return ["bos", `Gelmiyor, listede boş satır duruyor ("${r.value}"), ${why}`];
@@ -157,6 +159,11 @@ async function runBot(browser, dev) {
       await page.evaluate(() => { document.querySelector('.nav-btn[data-tab="dashboard"]').click(); scrollTo(0, 0); });
       await B.wait(400);
       if (!ctl.cell) await page.screenshot({ path: `${B.out}/${dev.id}-${plan}.png`, animations: "disabled" });
+      if (!ctl.cell && plan === "free") {
+        await page.evaluate(() => { document.querySelector('.nav-btn[data-tab="health"]').click(); scrollTo(0, 0); });
+        await B.wait(400);
+        await page.screenshot({ path: `${B.out}/${dev.id}-saglik.png`, animations: "disabled", fullPage: true });
+      }
       if (!ctl.cell && ["free", "plus"].includes(plan)) {
         entry.manual[plan] = await manual(page, bot.uid);
         B.sql(["hydration_logs", "medications", "ecg_records", "blood_pressure_logs"].map((t) => `delete from public.${t} where user_id='${bot.uid}'${t === "blood_pressure_logs" ? " and source='manual'" : ""};`).join(""));

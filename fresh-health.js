@@ -62,7 +62,8 @@ window.VitalArcHealthDetail = (() => {
       if (daily && time) note = time===today() ? "Bugün" : fmtDateDmy(time);
       if (k==="bp" && bp) note = [VitalArcCardio.bpDevice(bp).short,time].filter(Boolean).join(" · ");
       if (!note) note = (k==="bp" && state.bpLoadError || k==="body" && GarminBodyScale.loadFailed()) ? "Okunamadı" :
-        window.VitalArcHcDiag?.missingPerms?.(PERM[k])?.length ? "İzin kapalı" : "Veri bekleniyor";
+        daily ? VitalArcHcDiag.emptyText(PERM[k]) : VitalArcHcDiag.missingPerms(PERM[k]).length ? "İzin kapalı" :
+        (k==="bp" ? state.bpLoadError : GarminBodyScale.loadFailed())===false ? "Ölçüm ekle" : "Veri bekleniyor";
       return `<button type="button" class="fh-metric" data-fh="${k}" data-date="${e(date)}">${label}${trend}<strong>${e(value)}</strong><small>${e(note)}</small></button>`;
     }).join("") +
       ["meds","findings","bb","temp"].map(k =>
@@ -172,7 +173,7 @@ window.VitalArcHealthDetail = (() => {
     const [r,...prior] = days(7), previous = prior[0];
     const extra = r.raw_payload?.telemetry_extra || {};
     const values = prior.map(p=>p[field]).filter(Number.isFinite);
-    const v = r[field], avg = mean(values);
+    const v = r[field], avg = mean(values), waiting = VitalArcHcDiag.emptyText(PERM.temp,["skin_temp"]);
     const diff = Math.round((v-avg)*100)/100;
     const src = [extra.field_sources?.[field]?.s || extra.field_sources?.skin_temp?.s || extra.source_app || r.raw_payload?.source_app].flat().map(activitySourceLabel).filter(Boolean).join(" + ");
     const last = (state.biometrics||[]).find(p=>p.log_date<date && Number.isFinite(p[field]));
@@ -180,14 +181,14 @@ window.VitalArcHealthDetail = (() => {
     return dayField()+'<div class="fh-week-strip fh-calendar">'+days(7,weekEnd).reverse().map(({log_date:d})=>{
       const weekday = ["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"][new Date(d).getUTCDay()];
       return `<button type="button" data-fh="date:${e(d)}" aria-label="${e(fmtDateDmy(d))}" aria-pressed="${date===d}">${weekday}<b>${Number(d.slice(8))}</b></button>`;
-    }).join("")+"</div>"+(Number.isFinite(v) ? "" : "<p>Veri bekleniyor</p>")+
+    }).join("")+"</div>"+(Number.isFinite(v) ? "" : "<p>"+waiting+"</p>")+
       '<section class="fm-card fh-pair">'+render("Önceki gün",fmtDateDmy(previous.log_date).slice(0,5),fmtDateDmy(date).slice(0,5))+
       fields.map(([title,col,suffix])=>{
         const change = r[col]-previous[col];
         const delta = Number.isFinite(r[col]) && Number.isFinite(previous[col]) ? (change>0?"+":change<0?"−":"")+number(Math.abs(change),suffix) : "—";
         return render(title,number(previous[col],suffix),number(r[col],suffix))+`<small>Önceki günden fark · ${e(delta)}</small>`;
       }).join("")+"</section><p>Cihazın bildirdiği sıcaklık sapması.</p>"+
-      `<details class="fm-card"><summary>Cilt sıcaklığı · Kaynak ve ortalama</summary><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : "Veri bekleniyor"+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
+      `<details class="fm-card"><summary>Cilt sıcaklığı · Kaynak ve ortalama</summary><p>${Number.isFinite(v) ? e(src || "Kaynak belirtilmemiş") : waiting+(last?" · Son kayıt "+e(last.log_date):"")}</p>`+
       (avg==null ? "" : row("Önceki "+values.length+" gün ort.",fmt(avg))+
       (Number.isFinite(v) ? row("Ortalamadan fark",(diff>0?"+":diff<0?"−":"")+fmt(Math.abs(diff))) : ""))+"</details>";
   }

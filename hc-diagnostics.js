@@ -396,15 +396,26 @@
       return {};
     }
   }
-  function missingPerms(keysCsv) {
+  // `all`: "Şimdi değil" denmiş türler de sayılır.
+  function missingPerms(keysCsv, all) {
     const keys = String(keysCsv || "").split(",").map((k) => k.trim()).filter(Boolean);
     const d = loadLast();
     // Hiç izin yokken her kartta satır çıkmaz; o durumu Health Connect bağlantı kartı tek yerden karşılar.
     if (!keys.length || !supported() || !d?.types || !(Number(HC().getStatus?.()?.granted_count) > 0)) return [];
-    const later = laterMap();
+    const later = all ? {} : laterMap();
     return analyze(d, settings()).rows.filter(
       (r) => r.state === "perm" && keys.includes(r.key) && !(Date.now() - Number(later[r.key] || 0) < PERM_LATER_MS)
     );
+  }
+  // v582 — Değeri olmayan ölçümün kısa nedeni: izin kapalı, saat hiç göndermiyor ya da veri bekleniyor.
+  // Son iki haftada verisi olan ya da Fitbit'in yazdığı bilinen tür için "göndermiyor" denmez.
+  function emptyText(keysCsv, brings = []) {
+    if (missingPerms(keysCsv, true).length) return "İzin kapalı";
+    const P = window.GarminProfile, s = state.settings || {}, brand = String(s.device_brand || "garmin").toLowerCase();
+    const preset = P.getModelCapabilities(brand, s.device_model || s.weather_cache?.garmin_device?.name || "");
+    const now = P.resolveEffectiveCapabilities(s, state.biometrics);
+    const never = (c) => preset[c] === false && now[c] === false && !(brand === "fitbit" && FITBIT_WRITES.includes(c));
+    return brings.length && brings.every(never) ? "Bu saat göndermiyor" : "Veri bekleniyor";
   }
   function permRowHtml(keysCsv) {
     const rows = missingPerms(keysCsv);
@@ -499,5 +510,5 @@
     } catch (_) {}
   }
 
-  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult, checkAfterConnect, last: loadLast, sourceSilent, sourceApp, missingPerms, permRowHtml, renderPermHosts };
+  window.VitalArcHcDiag = { open, run, analyze, autoRun, renderSummary, supported, onNativeDiagResult, checkAfterConnect, last: loadLast, sourceSilent, sourceApp, missingPerms, emptyText, permRowHtml, renderPermHosts };
 })();

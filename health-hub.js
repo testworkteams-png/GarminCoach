@@ -94,9 +94,9 @@
     return { state: parts[0] || "", extra: parts.slice(1) };
   }
 
-  function vitalRow(tile, name, action, watch) {
+  function vitalRow(tile, name, action, watch, perms, brings) {
     if (!tile || tile.val == null || tile.val === "--") {
-      return { name, badges: [], value: "--", state: "Veri bekleniyor", color: "var(--text-muted)", action };
+      return { name, badges: [], value: "--", state: window.VitalArcHcDiag.emptyText(perms, brings), color: "var(--text-muted)", action };
     }
     const { state, extra } = splitSub(tile);
     const srcTag = extra.find((x) => /saat ort\.|garmin|samsung|fitbit|pixel|galaxy|apple|watch/i.test(x));
@@ -196,12 +196,12 @@
             action: "ecg",
           }
         : { name: "EKG ve ritim", badges: [], value: "--", state: "Kayıt yok", color: "var(--text-muted)", action: "ecg" },
-      vitalRow(V.hr, "Dinlenik nabız", "hr", watch),
+      vitalRow(V.hr, "Dinlenik nabız", "hr", watch, "heart_rate,resting_hr"),
     ];
     const sleep = [
-      vitalRow(V.sleep, "Uyku", "sleep", watch),
-      vitalRow(V.hrv, "HRV", "hrv", watch),
-      vitalRow(V.resp_spo2, "Solunum ve SpO₂", "resp", watch),
+      vitalRow(V.sleep, "Uyku", "sleep", watch, "sleep"),
+      vitalRow(V.hrv, "HRV", "hrv", watch, "hrv", ["hrv"]),
+      vitalRow(V.resp_spo2, "Solunum ve SpO₂", "resp", watch, "spo2,respiration", ["spo2", "respiration"]),
     ];
     const bodyRows = [
       body

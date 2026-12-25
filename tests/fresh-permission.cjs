@@ -117,6 +117,55 @@ module.exports = async (page, owner) => {
   assert.match(fitbit.oksijen,/^SpO₂.*%96 Normal/);
   assert.deepEqual(fitbit.kaynak,["Fitbit","Samsung","Fitbit","Garmin","Health Connect",null]);
 
+  // v582 — Değeri olmayan ölçüm nedenini söyler: saat göndermiyor, izin kapalı, ölçüm ekle ya da gerçekten bekleniyor.
+  const empty = await page.evaluate(async types => {
+    const q = s => document.querySelector(s)?.textContent.replace(/\s+/g," ").trim() || "yok", day = getIstanbulTodayIso();
+    const saved = {settings:state.settings,bio:state.biometrics,bpError:state.bpLoadError}, stored = Object.keys(localStorage);
+    const logs = VitalArcCardio.getBpLogs, records = GarminBodyScale.getRecords, failed = GarminBodyScale.loadFailed, summary = VitalArcCardio.getLatestSummary;
+    const show = async (brand,row={},off=null,model="") => {
+      state.settings = {...saved.settings,device_brand:brand,device_model:model,device_capabilities:null,home_layout:{ufuk_vitals:["bp","hr","today_live","sleep"]}};
+      state.biometrics = Array.from({length:7},(_,i) => ({log_date:shiftIsoDate(day,-i),steps:4000,...(i ? row : {})}));
+      if (off) {
+        const count = {granted_count:types.length-off.length,total_permissions:types.length};
+        window.VitalArcHealthConnect = {getStatusJson:() => JSON.stringify({sdk_code:3,...count}),diagnoseAsync:id => VitalArcHcDiag.onNativeDiagResult(id,{at:Date.now(),...count,
+          types:Object.fromEntries(types.map(k => [k,{granted:!off.includes(k),count:off.includes(k) ? 0 : 3}]))})};
+        await VitalArcHcDiag.run();
+      } else delete window.VitalArcHealthConnect;
+      renderDashboard();
+      VitalArcHealthDetail.open("temp");
+      const out = [q('[data-hh-open="hrv"] .hh-row-state'),q('[data-hh-open="resp"] .hh-row-state'),q("#fh-detail .fh-calendar + p"),q('#fh-grid [data-fh="bp"] small'),q('#fh-grid [data-fh="body"] small'),
+        q('#home-vitals-strip [data-vital="bp"] .vital-tile-sub')];
+      document.querySelector("#fh-detail").close();
+      return out.join(" | ");
+    };
+    try {
+      VitalArcCardio.getBpLogs = () => []; GarminBodyScale.getRecords = () => []; GarminBodyScale.loadFailed = () => false; state.bpLoadError = false;
+      VitalArcCardio.getLatestSummary = () => ({...summary(),bp:{hasData:false}});
+      const r = {samsung:await show("samsung"),fitbit:await show("fitbit"),lily:await show("garmin",{},null,"Garmin Lily 2"),
+        // Son günlerde verisi olan ölçüm için "göndermiyor" denmez, HRV satırı son değeri gösterir.
+        gelmis:(await show("samsung",{hrv_nightly_avg:50,skin_temp_deviation:0.1})).split(" | ").slice(1).join(" | ")};
+      const off = ["hrv","respiration","skin_temp","blood_pressure","weight","body_fat"];
+      r.izin = await show("fitbit",{},off);
+      localStorage.setItem("vitalarc_hc_perm_later_"+state.auth.userId,JSON.stringify(Object.fromEntries(off.map(k => [k,Date.now()]))));
+      r.simdiDegil = await show("fitbit",{},off);
+      state.bpLoadError = undefined; GarminBodyScale.loadFailed = () => undefined;
+      r.yukleniyor = await show("samsung");
+      return r;
+    } finally {
+      delete window.VitalArcHealthConnect;
+      VitalArcCardio.getBpLogs = logs; GarminBodyScale.getRecords = records; GarminBodyScale.loadFailed = failed; VitalArcCardio.getLatestSummary = summary;
+      state.settings = saved.settings; state.biometrics = saved.bio; state.bpLoadError = saved.bpError;
+      Object.keys(localStorage).filter(k => !stored.includes(k)).forEach(k => localStorage.removeItem(k));
+      renderDashboard();
+    }
+  },types);
+  const wait = "Veri bekleniyor", never = "Bu saat göndermiyor", off = "İzin kapalı", add = "Ölçüm ekle";
+  assert.deepEqual(empty,{
+    samsung:[never,wait,never,add,add,add+" ›"].join(" | "),fitbit:[wait,wait,wait,add,add,add+" ›"].join(" | "),
+    lily:[never,wait,never,add,add,add+" ›"].join(" | "),gelmis:[wait,wait,add,add,add+" ›"].join(" | "),
+    izin:[off,off,off,off,off,add+" ›"].join(" | "),simdiDegil:[off,off,off,add,add,add+" ›"].join(" | "),
+    yukleniyor:[never,wait,never,wait,wait,wait].join(" | ")});
+
   // Android tarafı: rota dışındaki her tür, tanının baktığı kayıt türüyle istenir. Arka plan ve geçmiş izni karışmaz.
   const yml = fs.readFileSync(".github/workflows/build-android-apk.yml","utf8");
   const only = yml.split('if (kinds.contains("only")) {')[1].split("val perms = mutableSetOf")[0];

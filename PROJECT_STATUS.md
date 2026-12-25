@@ -10,6 +10,12 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel v582 · "Veri bekleniyor" yerine gerçek neden (25 Aralık, yayımlanmadı; canlı ve beta v580)** — `sw.js` → `vitalarc-shell-v582`, `app-updater.js` → `v582`. SQL, Edge ve APK değişmedi. v581 ile birlikte yayımlanır.
+  - **Tansiyon ve kilo:** Sağlık kutucuklarında "Ölçüm ekle", Bugün tansiyon kutucuğunda "Ölçüm ekle ›" yazar. Kayıtlar henüz yüklenmediyse "Veri bekleniyor", okunamadıysa "Okunamadı" kalır.
+  - **Hiç gelmeyen veri:** Sağlık'taki HRV ve solunum satırı ile cilt sıcaklığı ekranı `VitalArcHcDiag.emptyText` kullanır. Sıra: "İzin kapalı", "Bu saat göndermiyor", "Veri bekleniyor". Son iki haftada verisi olan ölçüm ve Fitbit'in yazdığı bilinen HRV, solunum, cilt ısısı için "göndermiyor" denmez.
+  - **"Şimdi değil" denmiş izin:** satır gizli kalır, kutucuk yine "İzin kapalı" yazar. Tansiyon ve kiloda bunun yerine "Ölçüm ekle" yazar.
+  - **Doğrulama:** `tests/fresh-permission.cjs` yedi durumu sınar. Botlarda bulgu 5'ten 3'e indi. Rapor klasörüne Sağlık ekranı görüntüleri eklendi. Gerçek telefonda denenmedi.
+  - **Kalan bot bulguları:** gizlenen ölçümün nedeni yazmıyor, tahmini uyku puanı Bugün listesinde işaretsiz, Temel'de elle EKG kapalı (karar kullanıcının).
 - **Yerel v581 · Fitbit'te üç hata (25 Aralık, yayımlanmadı; canlı ve beta v580)** — `sw.js` → `vitalarc-shell-v581`, `app-updater.js` → `v581`. SQL, Edge ve APK değişmedi.
   - **İzin nedeni:** `hc-diagnostics.js` `analyze`, Fitbit'te HRV, solunum ve cilt ısısı izni kapalıyken artık "VitalArc'ın okuma izni yok" yazar. Bu türler ayrıntı ekranındaki izin satırında da çıkar. Samsung'un yazmadığı türlerde ve Fitbit'te sahada görülmeyen SpO₂ ile VO₂ için izin istenmez, eski metin kalır.
   - **Ölçülmeyen oksijen:** SpO₂ yoksa "Normal" yazılmaz. Solunum ölçüldüyse Bugün kutucuğu, Bugün › Tümü satırı ve Sağlık satırı solunumu nefes/dk olarak gösterir.
@@ -1640,6 +1646,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **Yerel v582 · 25 Aralık 2026** — Değeri olmayan ölçümde "Veri bekleniyor" yerine "Ölçüm ekle", "Bu saat göndermiyor" ya da "İzin kapalı". Yayımlanmadı.
 - **Yerel v581 · 25 Aralık 2026** — Fitbit'te izin kapalıyken doğru neden, ölçülmeyen SpO₂ için "Normal" yazılmaması, kaynakta paket adı yerine marka adı. Yayımlanmadı.
 - **25 Aralık 2026 · Yerel test botları** — `npm run bots`: yedi cihaz profili, üyelikler ve elle giriş yerelde sınanır, cihaz ve veri raporu üretilir. Uygulama sürümü değişmedi.
 - **25 Aralık 2026 · Android v1.0.80** — Aynı saatteki ilaçlar tek bildirimde, birleşik hatırlatma ertelenebilir, yanıtsız ilaca isteğe bağlı tek tekrar. Eksik izinde yalnız ilgili izin sorulur.
