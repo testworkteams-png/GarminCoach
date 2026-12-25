@@ -17,7 +17,7 @@
   - **Yıl serisi:** Hafta ve Ay takvimiyle aynı "hareketli gün" sayılır.
   - **Yayın:** Pages `51791323316` ve VitalArc Tests `51791323252` başarılı. Sahip telefonunda (yalnız okuma) beş düzeltme de göründü. Canlı web, Edge ve APK değişmedi.
   - **Düzeltme notu:** Bugün halkasındaki eski 7 günlük fark ekranda görünmüyordu, yalnız ekran okuyucu metnindeydi. Görünen çelişki uyku ve HRV ayrıntısındaydı. Sahip hesabındaki son haftalık rapor haftanın son günü hazırlandığı için grafiği zaten doğru günleri gösteriyordu, düzeltme hafta içinde hazırlanan raporlar içindir.
-  - **Açık (sunucu, ayrı onay):** "Günün özeti" kısa geceyi ya da düşük HRV'yi hâlâ övebilir. Sabah raporunun kısa gece kuralı v155 ile canlıda. Son haftalık rapor pazar günü hazırlanmış, uygulama ise "her pazartesi hazırlanır" yazıyor. Zamanlayıcının günü canlıda (iş 4) doğrulanmadı.
+  - **Açık (sunucu, ayrı onay):** "Günün özeti" için kısa gece ve düşük HRV kuralı yerelde hazır, yayın bekliyor. Sabah raporununki v155 ile canlıda. Son haftalık rapor pazar günü hazırlanmış, uygulama ise "her pazartesi hazırlanır" yazıyor. Zamanlayıcının günü canlıda (iş 4) doğrulanmadı.
 - **Beta v586 · Raporlar sadeleşti (25 Aralık, `staging` `d9bf0fe`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v586`, `app-updater.js` → `v586`. SQL, Edge ve APK gerekmez.
   - **Sıra:** Gün, Hafta, Ay ve Yıl aynı düzende: tek cümlelik sonuç, bugünün adımı, değerler, ayrıntılar. Cümle yalnız ölçülen farktan kurulur (`fresh-sport.js` `compare`, `say`). Hafta ve Ay hareketli günleri gösterir. Rapor arşivi özetin altına indi.
   - **Tek öneri:** raporun adımı `VitalArcTodaySteps.goal()` ile Bugün planından gelir. Sabah notunun antrenman ve yürüyüş satırları raporda yazılmaz. Notun kendi cümlesi "VitalArc Koç" bölümünde durur, onu yapay zekâ yazar.
@@ -47,6 +47,12 @@
     - Haftalık hareket hedefinde iki farklı sayı var. Bugün › Hedeflerin (`onboarding.js` `goalTiles`) zihin seansları dahil toplam süreyi, Antrenman (`fresh-sport.js` `week().active`) nabzın yükseldiği dakikayı aynı hedefe bölüyor.
     - İlaçlar'daki gün kutusunda geniş gün adı ("Cum 25") iki satıra kırılıyor (`health-meds.js`).
     - Bugün › Hedeflerin › Koşu kutusunda "Antrenman sekmesi" yazısı kesiliyor (`onboarding.js`).
+- **Yerel, sunucu yayını bekliyor · Günün özeti kısa geceyi övmüyor (25 Aralık, `ai-insights-engine`; canlı v44)** — web sürümü, SQL ve APK gerekmez. Yayın ayrı onay ister.
+  - **Kural:** ölçü sabah raporuyla aynı. Gece, hedefin ya da son 7 kaydın ortalamasının en az 1 saat altındaysa uykuyu övmemesi söylenir. Uyku hedefi de özete gider (`goals` iki ayar sorgusuna eklendi). Uyku süresi yoksa kural yazılmaz.
+  - **HRV:** 14 günlük ortalamanın en az 4 ms altındaysa yüksek ya da iyi diye anlatmaması söylenir. Eşik hazır metnin kullandığı eşiktir.
+  - **Hazır metin:** YZ yanıt vermezse kısa gecede "uyku kaliten ortalamanın üzerinde" yerine "Toparlanma Önceliği" metni çıkar.
+  - **Doğrulama:** `tests/daily-insight.cjs`, 11 bozma denemesi yakalandı. Test YZ'ye giden metni sınar, YZ'nin yazacağı cümleyi sınamaz.
+  - **Yayın notu:** motorun `main` ile tek farkı bu düzeltmedir. Koç sohbeti kapsam dışı, dün gecenin yalnız puanını alıyor.
 - **Canlı Edge v155 · Sabah raporu kısa geceyi övmüyor (25 Aralık, `garmin-coach-engine`, `main` `7db93d3`)** — web sürümü, SQL ve APK gerekmez.
   - **Neden:** rapora yalnız uyku puanı gidiyordu, dün gecenin süresi gitmiyordu. Puan iyiyse plan cümlesi kısa bir geceyi övebiliyor, aynı ekrandaki uyku süresi satırıyla çelişiyordu.
   - **Kural:** `runDailyAnalysisForUser`. Rapora gecenin süresi ve kişinin hedefi yazılır. Süre, hedefin ya da 7 günlük ortalamanın en az 1 saat altındaysa uykuyu övmemesi söylenir. Planın türü ve süresi yine hazırlık kuralından gelir.

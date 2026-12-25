@@ -21,10 +21,10 @@ const db = {from(table){
 }};
 const day = "2026-01-15", hoursAgo = h => new Date(Date.now()-h*3600000).toISOString();
 const night = (i,more={}) => ({log_date:new Date(Date.parse(day)-i*86400000).toISOString().slice(0,10),readiness_score:80,sleep_score:82,sleep_seconds:27000,hrv_nightly_avg:60,rhr:55,steps:6000,red_flags:[],...more});
-const run = async ({today={},from=0,bp=[],ecg=[],acts=[],survey=null}={}) => {
-  rows = {daily_biometrics:Array.from({length:14},(_,i)=>night(i+from,i ? {} : today)),blood_pressure_logs:bp,ecg_records:ecg,activities:acts};
+const run = async ({today={},past={},goals,from=0,bp=[],ecg=[],acts=[],survey=null}={}) => {
+  rows = {daily_biometrics:Array.from({length:14},(_,i)=>night(i+from,i ? past : today)),blood_pressure_logs:bp,ecg_records:ecg,activities:acts};
   prompt = ""; saved = null;
-  await generate(db,"user",{ai_insights_enabled:true,onboarding_survey:survey},{},day);
+  await generate(db,"user",{ai_insights_enabled:true,onboarding_survey:survey,goals},{},day);
   return saved;
 };
 const flag = severity => [{metric:"RHR",severity,message:"Örnek ölçüm"}];
@@ -46,10 +46,23 @@ const order = /koşu|yürüyüş|kardiyo|kuvvet|tempo çalış|yüklen|adım (he
   await run({from:1,today:{red_flags:flag("CRITICAL")}});
   assert.ok(!prompt.includes("Örnek ölçüm"),"dünkü kaydın uyarısı bugünün sayılmaz");
 
+  // Kısa gece: hedefin ya da son 7 kaydın ortalamasının en az 1 saat altı. Süre gelmemişse kural yazılmaz.
+  for (const [seconds,goal,past,short] of [[18000,null,27000,true],[23400,null,27000,true],[23460,null,27000,false],[21600,6,21600,false],[27000,null,31200,true],[27000,null,31000,false],[null,null,27000,false]]) {
+    await run({today:{sleep_seconds:seconds},past:{sleep_seconds:past},goals:goal && {sleep_target_hours:goal}});
+    assert.deepEqual([prompt.includes("uykuyu övme"),prompt.includes(`"sleep_goal_hours":${goal || 7.5}`)],[short,true],`${seconds} sn, hedef ${goal}, geçmiş ${past}`);
+  }
+  // HRV 14 günlük ortalamanın en az 4 ms altındaysa yüksek diye anlatılmaz.
+  for (const [hrv,low] of [[50,true],[57,false],[70,false],[null,false]]) {
+    await run({today:{hrv_nightly_avg:hrv}});
+    assert.equal(prompt.includes("yükseliyor diye anlatma"),low,"HRV "+hrv);
+  }
+  // Hedef iki ayar sorgusunda da istenir, yoksa herkes için 7,5 saat sayılır.
+  assert.equal(source.match(/\.select\("user_id, display_name[^"]*, goals,/g)?.length,2);
+
   // YZ yanıt vermezse çıkan hazır metinler de antrenman ve yatış saati önermez.
   answer = null;
   const act = {activity_id:1,activity_name:"Örnek seans",start_time_local:day+"T08:00:00+03:00",duration_seconds:1800};
-  for (const [title,sample] of [["Antrenman Yükü",{acts:[act]}],["Toparlanma Önceliği",{today:{sleep_score:60}}],["Yükselen",{today:{hrv_nightly_avg:70,rhr:54}}],["Dengeli",{}],["Dengeli",{today:{red_flags:flag("WARN")}}],
+  for (const [title,sample] of [["Antrenman Yükü",{acts:[act]}],["Toparlanma Önceliği",{today:{sleep_score:60}}],["Yükselen",{today:{hrv_nightly_avg:70,rhr:54}}],["Toparlanma Önceliği",{today:{hrv_nightly_avg:70,rhr:54,sleep_seconds:18000}}],["Dengeli",{}],["Dengeli",{today:{red_flags:flag("WARN")}}],
     ["Dengeli",{bp:[{measured_at:hoursAgo(1),systolic:159,diastolic:99}]}],["Dengeli",{bp:[{measured_at:hoursAgo(30),systolic:170,diastolic:105}]}],["Dengeli",{ecg:[{recorded_at:hoursAgo(30),classification:"afib"}]}]]) {
     const row = await run(sample);
     assert.ok(row.title.startsWith(title) && !order.test(text(row)) && !/dinlen\b/i.test(row.action_tip),JSON.stringify(row));
