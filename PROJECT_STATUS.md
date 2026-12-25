@@ -15,6 +15,12 @@
   - **Tahlil:** "Klinik özet" kartında yazı ve yenile düğmesi sağ kenara dayanıyordu. Kartın sağ boşluğu soluyla aynı, düğme 44×44.
   - **Doğrulama:** `tests/fresh-health.cjs`. Yeni test eski kodda kırıldı, beş bozma denemesi yakalandı. İki temada, 320 ve 390 genişlikte bakıldı.
   - **Sahip telefonunda v584 kontrolü (Garmin, Android v1.0.80):** dört sekmede ve alt sekmelerde bozuk ya da eksik metin yok. Antrenman ayrıntısı, harita, grafik ve "Günlük harekete taşı" satırı düzgün. Hatırlatma zamanında çıktı, sonraki kuruldu. "En sakin aralık" satırı henüz görülmedi. v581–v583'ün Samsung ve Fitbit kısımları bu hesapta görünmez.
+- **Yerel, sunucu yayını bekliyor · Sabah raporu kısa geceyi övmüyor (25 Aralık, `garmin-coach-engine`; canlı v154)** — web sürümü, SQL ve APK gerekmez. Yayın ayrı onay ister.
+  - **Neden:** rapora yalnız uyku puanı gidiyordu, dün gecenin süresi gitmiyordu. Puan iyiyse plan cümlesi kısa bir geceyi övebiliyor, aynı ekrandaki uyku süresi satırıyla çelişiyordu.
+  - **Kural:** `runDailyAnalysisForUser`. Rapora gecenin süresi ve kişinin hedefi yazılır. Süre, hedefin ya da 7 günlük ortalamanın en az 1 saat altındaysa uykuyu övmemesi söylenir. Planın türü ve süresi yine hazırlık kuralından gelir.
+  - **Doğrulama:** `tests/morning-report-engine.cjs`, yedi bozma denemesi yakalandı. Test YZ'ye giden metni sınar, YZ'nin yazacağı cümleyi sınamaz. Yayından sonra ilk kısa gecenin raporu okunmalı.
+  - **Yayın notu:** motorun `staging` hâlinde yayımlanmamış iki iş daha var: v583 hız ve güç, `a36bea5` nabız serisi. Yalnız bu düzeltme çıkacaksa `main`'den ayrı dal açılıp bu kayıt taşınır.
+  - **Kapsam dışı:** koç sohbeti de dün gecenin yalnız puanını alıyor, süresini almıyor.
 - **Beta v584 · Garmin nabız ikazında en sakin aralık (25 Aralık, `staging` `5f12fa1`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v584`, `app-updater.js` → `v584`. Bu iş için SQL, Edge ve APK gerekmez; aynı daldaki v583 Edge ve APK ister.
   - **Neden:** Garmin dinlenik nabzı günlük tek sayı olarak gönderir, ölçüm saati yoktur.
   - **Kural:** `fresh-health.js` `calmSpan`. `hr_2min` eğrisinde ortalamanın en düşük olduğu yarım saat bulunur (15 dilimin en az 12'si ölçülmüş olmalı, eşitlikte erken olan). İkaz kartında "En sakin aralık · hesaplanan" satırı ve "Neden?" altında açıklaması çıkar.
@@ -1666,6 +1672,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **Yerel · 25 Aralık 2026** — Sabah raporu dün gecenin uyku süresini biliyor, kısa geceyi övmüyor. Yayımlanmadı, Edge gerekir.
 - **Beta v585 · 25 Aralık 2026** — İlaçlar ekranında yuvarlak işaret dairesi ve kartlar arasında boşluk, Tahlil'de "Klinik özet" kartının sağ boşluğu. Canlıda değil.
 - **Yerel · 25 Aralık 2026** — Samsung ve Fitbit antrenmanında nabız grafiği ve bölgeleri seansın tamamını kapsar. Yayımlanmadı, Edge ve yeni Android sürümü gerekir.
 - **Beta v584 · 25 Aralık 2026** — Garmin dinlenik nabız ikazında nabzın en sakin yarım saati, hesaplanan değer olarak. Canlıda değil.

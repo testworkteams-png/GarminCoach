@@ -11,9 +11,9 @@ const code = stripTypeScriptTypes([
 ].join("\n"));
 
 const today = "2026-01-10", ist = {dateStr:today,hour:8,minute:40,dayOfWeekTr:"Cumartesi"};
-function day({provider="garmin",ai=true}={}) {
-  const settings = {user_id:"u",base_hrv_min:50,base_hrv_max:70,base_rhr:50,rhr_warn_threshold:56,rhr_extreme_threshold:60};
-  const db = {row:null,prompts:[],notes:[],logs:[],aiOk:ai};
+function day({provider="garmin",ai=true,goals,avg}={}) {
+  const settings = {user_id:"u",base_hrv_min:50,base_hrv_max:70,base_rhr:50,rhr_warn_threshold:56,rhr_extreme_threshold:60,goals};
+  const db = {row:null,prompts:[],texts:[],notes:[],logs:[],aiOk:ai};
   const answer = table => ({data:table==="daily_biometrics" ? db.row && [db.row] : []});
   const supabase = {from(table) {
     const q = {update(v) { if (table==="athlete_settings") { q.claim = Object.keys(v).some(k=>k.startsWith("last_") && settings[k]!==v[k]); Object.assign(settings,v); } return q; },
@@ -27,10 +27,10 @@ function day({provider="garmin",ai=true}={}) {
     aktifKonumuBelirle:async()=>({active_city:"Örnek"}),havaMotoruVeAksamKadran:async()=>({eveningWeather:{city:"Örnek",temp_c:15,aqi_max:20,dial_level:"YEŞİL"}}),
     resolveGarminCredentials:()=>({garminKey:"k",aiConfig:{isPersonal:false},provider}),syncFromGarminForUser:async()=>({synced:true,patch:db.patch}),
     calibrateAdaptiveBaselinesIfNeeded:async(_s,_u,s)=>s,computeMenstrualPhaseContext:()=>null,buildAthletePromptContext:()=>"",detectRedFlags:()=>[],
-    formatAthleteFirstName:()=>"",muscleActivities:async()=>[],buildDeepAthleteContext:()=>({}),recentWorkoutsForPlan:()=>[],coachHrvLine:()=>"",MUSCLE_PROMPT_RULE:"",
+    formatAthleteFirstName:()=>"",muscleActivities:async()=>[],buildDeepAthleteContext:()=>({sleep_7d_avg_h:avg}),recentWorkoutsForPlan:()=>[],coachHrvLine:()=>"",MUSCLE_PROMPT_RULE:"",
     hasPlanTier:()=>true,resolveEffectiveTier:()=>"pro",alertIssueSummary:()=>"",DEFAULT_CITY:"Örnek",inQuietHours:()=>false,
     sendUserNotification:async(_s,_u,n)=>{ db.notes.push(n.title); },
-    callUserAiJson:async(_s,_u,_c,prompt)=>{ db.prompts.push(Number(prompt.match(/Hazırlık (\d+)\/100/)[1]));
+    callUserAiJson:async(_s,_u,_c,prompt)=>{ db.texts.push(prompt); db.prompts.push(Number(prompt.match(/Hazırlık (\d+)\/100/)[1]));
       return db.aiOk ? {ok:true,modelUsed:"ornek",data:{headline:"Rapor "+db.prompts.length,plan:{kind:"walk",minutes:20,why:"Örnek"}}} : {ok:false,attempts:1,errorCode:"HTTP_503"}; }
   };
   const run = new Function(...Object.keys(stubs),code+"\nreturn runDailyAnalysisForUser;")(...Object.values(stubs));
@@ -95,5 +95,15 @@ function day({provider="garmin",ai=true}={}) {
   assert.deepEqual([r.brief.headline,r.brief.refreshed],["Rapor 3",true]);
   await d.sync({woke:260,sleep_score:40});
   assert.deepEqual([d.prompts.length,d.notes.length],[3,1]);
-  console.log("Sabah raporunun beklemesi ve yenilenmesi geçti.");
+
+  // Uyku süresi rapora yazılır. Hedefin ya da 7 günlük ortalamanın en az 1 saat altındaki gecede uykuyu övmemesi söylenir.
+  for (const [seconds,goal,avg,text,short] of [
+    [18000,null,null,"süresi 5 sa 0 dk, hedefi 7 sa 30 dk",true],[23400,null,null,"süresi 6 sa 30 dk",true],[23460,null,null,"süresi 6 sa 31 dk",false],
+    [21570,6,null,"süresi 6 sa 0 dk, hedefi 6 sa 0 dk",false],[27000,null,8.5,"süresi 7 sa 30 dk",true],[27000,null,8.4,"süresi 7 sa 30 dk",false]
+  ]) {
+    d = day({goals:goal && {sleep_target_hours:goal},avg});
+    await d.sync({body_battery_max:75,wake:75,sleep_seconds:seconds});
+    assert.deepEqual([d.texts.length,d.texts[0].includes(text),d.texts[0].includes("uykuyu övme")],[1,true,short],`${seconds} sn, hedef ${goal}, ortalama ${avg}`);
+  }
+  console.log("Sabah raporunun beklemesi, yenilenmesi ve kısa gece kuralı geçti.");
 })().catch(e=>{ console.error(e.message); process.exit(1); });
