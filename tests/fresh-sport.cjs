@@ -373,11 +373,14 @@ module.exports = async page => {
       state.activities = [];
       state.settings = {...state.settings,goals:{steps_daily:8000}};
       state.biometrics = Array.from({length:14},(_,i)=>({log_date:at(i),steps:i ? 9000 : 900,sleep_seconds:i<4 ? 28800 : 25200,rhr:i<4 ? 50 : 55,hrv_nightly_avg:60}));
-      state.weekly = {week_start_date:"2026-12-07",ai_executive_summary:"Eski hafta",weekly_schedule:[{day:"Pazartesi",intensity:"Orta",focus:"Yürüyüş",plan:"30 dk"}],wow_deltas:{hrv_avg_ms:60,strength_sessions:0,strength_delta:-2,rhr_avg_bpm:55,rhr_delta_bpm:-1.5,distance_km:14.2}};
+      state.weekly = {week_start_date:"2026-12-07",weather_forecast_7d:[{date:"2026-12-07"}],cardio_vs_strength:{goal_scorecard:[{goal:"Haftalık 25+ km Yürüyüş/Koşu",target:"25.0 km",actual:"14.2 km",status:"WARN"},{goal:"Gece HRV >= 59 ms",target:"59 ms",actual:"60 ms",status:"PASS"}]},ai_executive_summary:"Eski hafta",weekly_schedule:[{day:"Pazartesi",intensity:"Orta",focus:"Yürüyüş",plan:"30 dk"}],wow_deltas:{hrv_avg_ms:60,strength_sessions:0,strength_delta:-2,rhr_avg_bpm:55,rhr_delta_bpm:-1.5,distance_km:14.2}};
       await switchCeoMode("weekly");
       check(rowOf("Adım").textContent.includes("9.000") && rowOf("Adım").textContent.includes("benzer"),"Yarım gün ortalamayı düşürmez");
       check(q(".rp-say").textContent==="Uykun uzadı ve dinlenik nabzın düştü." && rowOf("Dinlenik nabız").querySelector("[data-tone=good]"),"Nabızda düşüş iyi yön "+q(".rp-say").textContent);
       check(rowOf("Uyku").textContent.includes("Geçen haftadan 1 sa uzun") && q(".rp-top .fs-ready").textContent==="3hareketli gün" && document.querySelectorAll(".rp-days .is-next").length===3,"Hafta özeti ve kalan günler");
+      check(q("#weekly-date-label").textContent.includes("Değerler 01.12.2026 – 07.12.2026 arasına ait.") && q("#ufuk-week-pair p").textContent.startsWith("01.12.2026 – 07.12.2026"),"Değerler ve grafik aynı 7 gün "+q("#ufuk-week-pair p").textContent);
+      const goalRows = [...document.querySelectorAll("#weekly-scorecard .mp-rows > *")];
+      check(goalRows.length===2 && goalRows[0].textContent==="Haftalık 25+ km Yürüyüş/KoşuHedef 25,0 km14,2 kmEksik" && goalRows[1].textContent.endsWith("60 msTamam"),"Haftalık hedefler");
       check(!q("#weekly-schedule-cards").childElementCount,"Geçen haftanın planı gösterilmez");
       check(!q("#rep-summary").textContent.includes("Eski hafta") && q("#weekly-date-label").textContent.includes("07.12.2026") && q("#weekly-date-label").textContent.includes("Bu haftanın raporu henüz yok"),"Eski rapor kendi haftasıyla anılır");
       const cards = q("#weekly-wow-grid").textContent;
@@ -385,6 +388,15 @@ module.exports = async page => {
       state.biometrics = state.biometrics.map(r=>({...r,sleep_seconds:25200,rhr:55}));
       await switchCeoMode("weekly");
       check(q(".rp-say").textContent==="Değerlerin geçen haftayla benzer.","Küçük fark yorumlanmaz");
+      // Kısa gecede yapay zekânın "uykun harika" gerekçesi raporun ve ölçümün yanında yinelenmez; Bugün planı onu yazmayı sürdürür.
+      const lockKeys = () => Object.keys(localStorage).filter(k=>k.startsWith("va_plan:")), locks = lockKeys().map(k=>[k,localStorage.getItem(k)]);
+      lockKeys().forEach(k=>localStorage.removeItem(k));
+      state.biometrics[0] = {...state.biometrics[0],sleep_seconds:18000,readiness_score:84,ai_daily_brief:{headline:"Başlık",plan:{kind:"walk",minutes:30,why:"Uyku kaliten harika."}}};
+      await switchCeoMode("daily");
+      const today30 = VitalArcTodaySteps.goal();
+      check(today30.why==="Uyku kaliten harika." && today30.goal>10 && rowOf(today30.title).querySelector("small").textContent===today30.alt && today30.alt && !q("#rep-summary").textContent.includes("harika"),"Raporda yapay zekâ gerekçesi yok "+rowOf(today30.title)?.textContent);
+      lockKeys().forEach(k=>localStorage.removeItem(k));
+      locks.forEach(([k,v])=>localStorage.setItem(k,v));
       state.biometrics = state.biometrics.slice(0,1);
       await switchCeoMode("weekly");
       check(q(".rp-say").textContent==="Geçen haftayla karşılaştıracak kadar kayıt yok." && !rowOf("Uyku").querySelector("small") && !q("#rep-summary [data-tone]"),"Önceki hafta yoksa kıyas yok");
@@ -436,6 +448,15 @@ module.exports = async page => {
       const yr = q('[data-ufuk-prop="115"]');
       check(yr && yr.textContent.includes("En hareketli ay") && yr.textContent.includes("En uzun seri") && yr.textContent.includes("Yürüyüş") && yr.querySelectorAll(".ufuk-yr-col").length === 12, "Ufuk 115 dolu " + theme);
       check(document.documentElement.scrollWidth <= innerWidth, "Ufuk 115 taşma " + theme);
+    }
+    // Adım hedefi tutan günler arasındaki antrenman günü seriyi bölmez; günlük hareket sayılmaz.
+    const goalDay = getUserGoals().stepsBase, gym = {activity_id:903,activity_type:"strength_training",activity_name:"Kuvvet",start_time_local:shiftIsoDate(t0,-3)+"T10:00:00+03:00",duration_seconds:2400,source_app:"garmin"};
+    state.biometrics = [1,2,3,4,5].map(i=>({log_date:shiftIsoDate(t0,-i),steps:i===3 ? 500 : goalDay,sleep_seconds:25200}));
+    for (const [acts,want] of [[[gym],"5 gün"],[[],"2 gün"]]) {
+      state.activities = acts;
+      await switchCeoMode("yearly");
+      const streak = [...document.querySelectorAll(".ufuk-yr-stat")].find(x=>x.textContent.startsWith("En uzun seri"));
+      check(streak.querySelector("strong").textContent===want && streak.querySelector("small").textContent==="Hareketli gün serisi","Seri takvimle aynı "+streak.textContent);
     }
     state.activities = [];
     state.biometrics = nights.slice(0, 13);

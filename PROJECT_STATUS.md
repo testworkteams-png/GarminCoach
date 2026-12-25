@@ -10,6 +10,12 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Beta v587 · Raporlarda tek ölçü (25 Aralık, yalnız beta; canlı v580)** — `sw.js` → `vitalarc-shell-v587`, `app-updater.js` → `v587`. v586 telefon turundaki beş kusurun web tarafı. SQL, Edge ve APK gerekmez.
+  - **Her zamanki değer:** `app.js` `usualValue`, önceki 14 günün ortancasıdır ve en az 3 kayıt ister. Sabah raporu, uyku, HRV ve dinlenik nabzın Gün görünümü ile Bugün halkasının ekran okuyucu metni aynı farkı söyler. Dönem görünümünde cümle ortalamayı adıyla yazar ("7 günlük ortalamandan").
+  - **Yapay zekâ gerekçesi:** rapor ve ölçüm ekranındaki "Bugün" satırı, plan yapay zekâdan geldiyse gerekçesini yazmaz (`today-steps.js` `fact`). Bugün ve Antrenman ekranı yazmayı sürdürür.
+  - **Haftalık ayrıntı:** hedefler satır oldu, gerçekleşen değer ve durum dar ekranda görünür. Rapor kendi 7 gününün tarihini yazar ve grafik aynı günleri çizer (`weeklyValuesEnd`, raporla saklanan hava tahmininin ilk günü). Tahmin saklanmamışsa eski aralık kalır.
+  - **Yıl serisi:** Hafta ve Ay takvimiyle aynı "hareketli gün" sayılır.
+  - **Açık (sunucu, ayrı onay):** sabah notu ve "Günün özeti" metinleri kısa geceyi ya da düşük HRV'yi hâlâ övebilir. Cuma günü bu haftanın haftalık raporunun neden olmadığı araştırılmadı.
 - **Beta v586 · Raporlar sadeleşti (25 Aralık, `staging` `d9bf0fe`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v586`, `app-updater.js` → `v586`. SQL, Edge ve APK gerekmez.
   - **Sıra:** Gün, Hafta, Ay ve Yıl aynı düzende: tek cümlelik sonuç, bugünün adımı, değerler, ayrıntılar. Cümle yalnız ölçülen farktan kurulur (`fresh-sport.js` `compare`, `say`). Hafta ve Ay hareketli günleri gösterir. Rapor arşivi özetin altına indi.
   - **Tek öneri:** raporun adımı `VitalArcTodaySteps.goal()` ile Bugün planından gelir. Sabah notunun antrenman ve yürüyüş satırları raporda yazılmaz. Notun kendi cümlesi "VitalArc Koç" bölümünde durur, onu yapay zekâ yazar.
@@ -20,7 +26,7 @@
   - **Doğrulama:** `tests/fresh-sport.cjs`, `tests/fresh.cjs`, `tests/fresh-energy.cjs`. İlk sürümdeki sekiz bozma denemesi yakalandı. Samsung, Fitbit, yeni kullanıcı, ilk gün, Temel ve Plus örnek hesaplarıyla bütün sekmeler, dört rapor ve yedi ölçüm ekranı tarandı. Hafta, Koç ve arşiv akışı iki temada, 320 ve 390 genişlikte denendi. Bu sürüm gerçek telefonda denenmedi.
   - **Karar bekliyor:** yapay zekânın adı ve işareti. Öneri Vitali ve kolları açık V. Uygulamada ad değişmedi. Seçenekler Figma'da "19 Yapay zekâ · İsim ve işaret", rapor ekranları "18 Raporlar · Sade yapı" sayfasında. Ad kesinleşmeden TÜRKPATENT araması gerekir.
   - **Beta yayını:** kullanıcının açık isteğiyle yalnız betaya gönderildi. Pages `51787905555` ve VitalArc Tests `51787905561` başarılı. Betadaki 55 ve canlıdaki 57 dosya dallarıyla aynı, oturumsuz iki açılışta hata yok. Canlı web, Edge ve APK değişmedi.
-  - **Telefon turu (v586, sahip telefonu, yalnız okuma):** dört rapor, satır açma, haftalık arşiv, ölçüme geçiş ve üç dönemin ayrıntıları çalışıyor, bozuk metin yok. **Açık** kusurlar:
+  - **Telefon turu (v586, sahip telefonu, yalnız okuma):** dört rapor, satır açma, haftalık arşiv, ölçüme geçiş ve üç dönemin ayrıntıları çalışıyor, bozuk metin yok. Bulunan kusurlar (ilk beşinin web tarafı v587'de düzeldi):
     - Aynı gecenin farkı iki ekranda ayrı çıkıyor. Bugün (`ufuk.js` `render`) önceki 7 günün ortalamasını, rapor (`fresh-sport.js` `compare`) 14 günün ortancasını, HRV ayrıntısı 7 gün ortalamasını kullanıyor. Aşırı uzun iki gece ortalamayı kaydırıyor. Tek ölçü seçilmeli.
     - Raporun "Bugün" satırı planın yapay zekâ gerekçesini aynen yazıyor, kısa gecede uykuyu övebiliyor. "Günün özeti" de düşük HRV'ye yüksek diyebiliyor. Kaynak sunucu metni (`garmin-coach-engine`, `ai-insights-engine`), webde gerekçe satırı gizlenebilir.
     - Hafta › Ayrıntılar › Haftalık hedeflerin tablosunda "Gerçekleşen" ve "Durum" sütunları ekran dışında kalıyor.

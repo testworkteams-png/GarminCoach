@@ -1153,19 +1153,20 @@ window.VitalArcSport = (() => {
   // Günün adımı Bugün ekranındaki planla aynıdır; rapor ikinci bir öneri üretmez.
   function step() {
     const plan = VitalArcTodaySteps.goal();
-    return plan ? line(plan.title,plan.done && plan.goal ? `Bugünkü hedefin tamam, ${plan.min} dk hareket ettin.` : plan.why) : "";
+    return plan ? line(plan.title,plan.done && plan.goal ? `Bugünkü hedefin tamam, ${plan.min} dk hareket ettin.` : plan.fact) : "";
+  }
+
+  // Bugünün değeri her zamankine göre nasıl; karşılaştırılamıyorsa boş.
+  function note(key) {
+    const now = recent(1)[0]?.[key], c = now>0 ? compare(key,now,usualValue(key),"daily") : null;
+    return c?.known ? measures[key].name+" "+c.text[0].toLocaleLowerCase("tr-TR")+c.text.slice(1)+"." : "";
   }
 
   function morning() {
-    const rows = recent(15), now = rows.find(r=>r.log_date===today());
+    const now = recent(1)[0];
     const title = `<h3>Sabah raporu</h3><small>${esc(dayName(today(),{day:"numeric",month:"long",weekday:"long"}))}</small>`;
     if (!now) return `<section class="fm-card rp-top">${title}<p class="rp-say">Bugünün verisi henüz gelmedi.</p><p class="fs-note">Saatin eşitlenince rapor burada hazır olur.</p></section>`+lines("Bugün",[step()].filter(Boolean));
-    const base = rows.filter(r=>r!==now);
-    const median = key => {
-      const v = base.map(r=>r[key]).filter(x=>known(x) && x>0).map(Number).sort((x,y)=>x-y);
-      return v.length>=3 ? v[Math.floor(v.length/2)] : null;
-    };
-    const list = ["sleep_seconds","rhr","hrv_nightly_avg","body_battery_max"].filter(k=>known(now[k]) && now[k]>0).map(k=>compare(k,now[k],median(k),"daily"));
+    const list = ["sleep_seconds","rhr","hrv_nightly_avg","body_battery_max"].filter(k=>known(now[k]) && now[k]>0).map(k=>compare(k,now[k],usualValue(k),"daily"));
     const score = known(now.readiness_score) ? Math.round(now.readiness_score) : null;
     const flags = Array.isArray(now.red_flags) ? now.red_flags : [];
     const groups = groupAlertItems([...flags.map(f=>({flag:f,itemCrit:f?.severity==="CRITICAL"})),
@@ -1283,13 +1284,10 @@ window.VitalArcSport = (() => {
     const monthTotals = Array(12).fill(null);
     const goalSteps = getUserGoals().stepsBase || 10000;
     const sources = new Set();
-    const goalDays = [], activeDays = [];
     for (const r of bio) {
       const m = Number(String(r.log_date).slice(5, 7)) - 1;
       if (known(r.steps) && m >= 0 && m < 12) {
         monthTotals[m] = (monthTotals[m] ?? 0) + Number(r.steps);
-        if (Number(r.steps) > 0) activeDays.push(String(r.log_date).slice(0, 10));
-        if (Number(r.steps) >= goalSteps) goalDays.push(String(r.log_date).slice(0, 10));
       }
       const fs = r.field_sources;
       if (fs && typeof fs === "object") {
@@ -1308,10 +1306,10 @@ window.VitalArcSport = (() => {
       }
       return best;
     };
-    const goalStreak = calcStreak(goalDays);
-    const activeStreak = calcStreak(activeDays);
-    const streakVal = goalStreak > 0 ? `${goalStreak} gün` : activeStreak > 0 ? `${activeStreak} gün` : "—";
-    const streakSub = goalStreak > 0 ? "Hedef günü serisi" : activeStreak > 0 ? "Aktif gün serisi" : "Veri bekleniyor";
+    // Hafta ve Ay takvimindeki "hareketli gün" ile aynı ölçü: adım hedefi ya da antrenman.
+    const streak = calcStreak([...bio.filter(r=>Number(r.steps)>=goalSteps).map(r=>String(r.log_date).slice(0,10)),...acts.filter(a=>!isDailyMovement(a)).map(day)]);
+    const streakVal = streak ? `${streak} gün` : "—";
+    const streakSub = streak ? "Hareketli gün serisi" : "Veri bekleniyor";
     const sportMap = new Map();
     for (const a of acts) {
       const k = label(a);
@@ -1642,5 +1640,5 @@ window.VitalArcSport = (() => {
     }
   });
 
-  return {finding,list,detail,water,splits,report,entry,reset,recovery,pages,back};
+  return {finding,list,detail,water,splits,report,note,entry,reset,recovery,pages,back};
 })();

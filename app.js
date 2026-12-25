@@ -4070,13 +4070,15 @@ function renderWeeklyPair(w = reportArchive.selected("weekly")) {
   presets.hidden = !allowed;
   const selected = presets.contains(document.activeElement) ? document.activeElement.dataset.pair : null;
   presets.innerHTML = '<strong>Trend Lab · 14 günlük çiftler</strong>' + ["week", ...modes].map(mode => {
-    const [label,left,right] = mode === "week" ? ["Rapor haftası"] : trendPairs[mode];
+    const [label,left,right] = mode === "week" ? ["Raporun 7 günü"] : trendPairs[mode];
     const active = mode === "week" ? !extended : extended && left === first.value && right === second.value;
     return `<button type="button" class="chip${active ? " active" : ""}" data-pair="${mode}" aria-pressed="${active}">${label}</button>`;
   }).join("");
   if (selected) presets.querySelector(`[data-pair="${selected}"]`)?.focus({preventScroll:true});
-  const end = [shiftIsoDate(start,6),getIstanbulTodayIso()].sort()[0];
-  const from = extended ? shiftIsoDate(end,-13) : start;
+  // Grafik, raporun değerleriyle aynı 7 günü gösterir.
+  const made = weeklyValuesEnd(w);
+  const end = made || [shiftIsoDate(start,6),getIstanbulTodayIso()].sort()[0];
+  const from = extended ? shiftIsoDate(end,-13) : made ? shiftIsoDate(end,-6) : start;
   const rows = comparisonDays(from,extended ? 14 : 7,records);
   const count = commonDayCount(rows,first.value,second.value);
   const same = first.value === second.value;
@@ -5494,7 +5496,7 @@ const reportArchive = (() => {
       if (!current(a) || request !== a.request) return;
       if (error || data?.user_id !== uid || data[a.field] !== key) throw Error();
       if (a.week) {
-        const end = [shiftIsoDate(key,6),getIstanbulTodayIso()].sort()[0];
+        const end = weeklyValuesEnd(data) || [shiftIsoDate(key,6),getIstanbulTodayIso()].sort()[0];
         const days = await readHealthRows("daily_biometrics",uid,"log_date",{
           columns:"user_id,log_date,spo2_avg,hrv_nightly_avg,readiness_score,body_battery_max,sleep_score,sleep_seconds,steps,active_kilocalories,rhr,sleep_stress_avg,vo2_max,active_kcal:raw_payload->telemetry_extra->metabolism->active_kcal",
           dateKey:"log_date",from:shiftIsoDate(end,-13),before:shiftIsoDate(end,1)
@@ -5643,6 +5645,20 @@ function trNum(v) {
   return v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
 }
 
+// v587 — Kişinin her zamanki değeri: `day` öncesindeki 14 günün ortancası, en az 3 kayıt ister. Birkaç aşırı gece onu kaydırmaz.
+// Rapor, ölçüm ekranı ve Bugün aynı değeri kullanır.
+function usualValue(key, day = getIstanbulTodayIso()) {
+  const from = shiftIsoDate(day, -14);
+  const list = (state.biometrics || []).filter((r) => r.log_date >= from && r.log_date < day && Number(r[key]) > 0).map((r) => Number(r[key])).sort((a, b) => a - b);
+  return list.length >= 3 ? list[Math.floor(list.length / 2)] : null;
+}
+
+// Haftalık raporun değerleri hazırlandığı günde biten 7 gündür. O gün, raporla saklanan hava tahmininin ilk günüdür; yoksa null.
+function weeklyValuesEnd(w) {
+  const day = String(w?.weather_forecast_7d?.[0]?.date || ""), start = String(w?.week_start_date || "");
+  return start && day >= start && day <= shiftIsoDate(start, 6) && day <= getIstanbulTodayIso() ? day : null;
+}
+
 function renderWeekly(w = reportArchive.selected("weekly")) {
   renderWeeklyPair(w);
   if (!w) {
@@ -5660,7 +5676,9 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
 
   // Saklanan rapor, üstteki "Bu hafta" özetinden farklı günleri anlatır; hangi haftaya ait olduğu açık yazılır.
   const currentWeek = w.week_start_date === getMondayOfWeekIso(getIstanbulTodayIso());
-  document.getElementById("weekly-date-label").textContent = `${fmtDateDmy(w.week_start_date)} haftası için hazırlandı. Değerler hazırlandığı gün dahil son 7 güne ait.` +
+  const valuesEnd = weeklyValuesEnd(w);
+  document.getElementById("weekly-date-label").textContent = `${fmtDateDmy(w.week_start_date)} haftası için hazırlandı. ` +
+    (valuesEnd ? `Değerler ${fmtDateDmy(shiftIsoDate(valuesEnd, -6))} – ${fmtDateDmy(valuesEnd)} arasına ait.` : "Değerler hazırlandığı gün dahil son 7 güne ait.") +
     (currentWeek || reportArchive.active() ? "" : " Bu haftanın raporu henüz yok.");
   document.getElementById("weekly-exec-summary").textContent = w.ai_executive_summary || "";
 
@@ -5693,24 +5711,9 @@ function renderWeekly(w = reportArchive.selected("weekly")) {
 
   const goals = w.cardio_vs_strength?.goal_scorecard || [];
   const comma = (t) => String(t ?? "—").replace(/(\d)\.(\d{1,2})(?!\d)/g, "$1,$2");
-  document.getElementById("weekly-scorecard").innerHTML = `
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Hedef</th><th>Beklenen</th><th>Gerçekleşen</th><th>Durum</th></tr></thead>
-        <tbody>
-          ${goals
-            .map(
-              (g) => `<tr>
-                <td>${escapeHtml(g.goal)}</td>
-                <td class="mono">${escapeHtml(comma(g.target))}</td>
-                <td class="mono">${escapeHtml(comma(g.actual))}</td>
-                <td><span class="badge ${g.status === "PASS" ? "badge-ok" : "badge-warn"}">${g.status === "PASS" ? "Tamam" : "Eksik"}</span></td>
-              </tr>`
-            )
-            .join("")}
-        </tbody>
-      </table>
-    </div>`;
+  document.getElementById("weekly-scorecard").innerHTML = goals.length ? `<div class="mp-rows">${goals
+    .map((g) => `<div><span>${escapeHtml(g.goal)}<small>Hedef ${escapeHtml(comma(g.target))}</small></span><b>${escapeHtml(comma(g.actual))}</b><em class="badge ${g.status === "PASS" ? "badge-ok" : "badge-warn"}">${g.status === "PASS" ? "Tamam" : "Eksik"}</em></div>`)
+    .join("")}</div>` : "";
 
   const mf = w.mvp_and_flags || {};
   document.getElementById("weekly-mvp-flags").innerHTML = `

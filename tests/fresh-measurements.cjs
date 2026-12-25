@@ -346,7 +346,25 @@ module.exports = async function (page) {
       state.biometrics = nights(60,i=>({hours:i%3 ? 8 : 6,rhr:i%3 ? 55 : 60,min_hr:50,max_hr:120,hrv_nightly_avg:i%3 ? 56 : 44,stress_avg:30,
         deep_sleep_seconds:i%3 ? 5760 : 3024,body_battery_max:80,spo2_avg:96,sleep_respiration_avg:14,steps:4000,vo2_max:44}));
       screen("sleep");
-      check(text("say")==="Ortalamandan 1 sa 9 dk kısa uyudun.","uyku cümlesi "+text("say"));
+      check(text("say")==="Her zamankinden 2 sa kısa uyudun.","uyku cümlesi "+text("say"));
+      // v587 — Aşırı uzun iki gece "her zamanki" değeri kaydırmaz; ölçüm ekranı, rapor ve hazırlık halkası aynı farkı söyler.
+      const odd = [20000,22011,40000,41000,26999,23000,24500,25500,23900], usual = state.biometrics;
+      state.biometrics = odd.map((sleep_seconds,i)=>({...usual[i],sleep_seconds,rhr:i ? 50+i%2 : 55,hrv_nightly_avg:i ? 60+i : 50,readiness_score:70}));
+      const told = ()=>["sleep_seconds","rhr","hrv_nightly_avg"].map(VitalArcSport.note);
+      check(told()[0]==="Uyku her zamankinden 1 sa 32 dk kısa, hedefinin altında." && told()[1]==="Dinlenik nabız her zamankinden 4 bpm yüksek.","rapor farkı "+told());
+      for (const [key,i,side] of [["sleep",0],["hr",1,"Her zamanki 51 bpm"],["hrv",2,"Her zamanki 65 ms"]]) {
+        screen(key);
+        if (sheet.dataset.period!=="day") {
+          check(text("say").startsWith("7 günlük ortalamandan "),"dönem cümlesi ortalamayı adlandırır "+text("say"));
+          q('#measure-period [data-period="day"]').click();
+        }
+        const same = text("say").replace(/ uyudun\.$|\.$/,"").toLocaleLowerCase("tr-TR");
+        check(same.length>12 && told()[i].toLocaleLowerCase("tr-TR").includes(same) && (!side || text("side")===side),key+" raporla aynı "+text("say")+" / "+told()[i]+" / "+text("side"));
+      }
+      VitalArcUfuk.render(state.biometrics[0],state.biometrics);
+      check(q("#fresh-week").getAttribute("aria-label").includes(told()[0]),"halka aynı farkı okur "+q("#fresh-week").getAttribute("aria-label"));
+      state.biometrics = usual;
+      screen("sleep");
       check(text("today")==="Bu gece En geç yatış 21:55 Son 7 gecede 6 sa uyku borcun birikti. Genelde 07:00 gibi kalkıyorsun, böylece 8 sa 45 dk uyursun.","bu gece "+text("today"));
       check(!q("#lab-sleep-debt-box").textContent.includes("uyku borcu"),"uyku borcu iki kez yazmaz");
       screen("sleep",yesterday);

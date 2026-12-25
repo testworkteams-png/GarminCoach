@@ -1415,6 +1415,8 @@ html[data-ufuk] #theme-settings-card :is(.st-group-head, .st-group-body, .st-dis
 /* Hazırlık, uyku ve dönem raporları */
 html[data-ufuk] #ceo-weekly-view .grid-2:has(#weekly-scorecard:empty):has(#weekly-cardio-strength:empty),
 html[data-ufuk] #ceo-weekly-view .card:has(#weekly-schedule-cards:empty) { display: none; }
+#weekly-scorecard .mp-rows > * > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#weekly-scorecard em { flex: none; justify-content: center; min-width: 58px; font-style: normal; text-align: center; }
 html[data-ufuk] #fresh-week-detail #ufuk-sleep:not([hidden]) { grid-template-columns: 1fr; gap: 8px; padding: 16px; }
 html[data-ufuk] #ufuk-sleep .fresh-bars { height: 52px; gap: 5px; }
 html[data-ufuk] #ufuk-sleep .fresh-bars i { flex: 1; }

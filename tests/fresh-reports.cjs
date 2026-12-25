@@ -23,6 +23,8 @@ module.exports = async (page,owner) => {
     openProfileTab("weekly");
     const weeks = ["2024-12-23","2025-01-06"].map((week_start_date,i)=>({
       week_start_date,user_id:uid,ai_executive_summary:i?"Yeni":"Eski <img>",
+      cardio_vs_strength:{goal_scorecard:[{goal:"Haftalık 25+ km Yürüyüş/Koşu",target:"25.0 km",actual:"14.2 km",status:"WARN"}]},
+      weather_forecast_7d:i?[]:[{date:"2024-12-24"}],
       wow_deltas:{readiness_avg:60+i*6,distance_km:i*3},zone_distribution:[{zone:"Z1",minutes:10+i}]
     }));
     const months = ["2024-12","2025-01"].map((month_key,i)=>({
@@ -48,7 +50,7 @@ module.exports = async (page,owner) => {
           check(shiftIsoDate(from,14)===before,"14 takvim günü");
           if(delay) await new Promise(resolve=>{release=resolve;});
           return {data:Array.from({length:14},(_,i)=>({user_id:uid,log_date:shiftIsoDate(from,i),
-            sleep_seconds:25200,hrv_nightly_avg:44,rhr:from==="2024-12-16"?50+i:70+i})),count:14};
+            sleep_seconds:25200,hrv_nightly_avg:44,rhr:from==="2024-12-11"?50+i:70+i})),count:14};
         },
         async maybeSingle(){check(scoped,"Rapor kullanıcı filtresi");return {data:record};}
       };
@@ -73,8 +75,11 @@ module.exports = async (page,owner) => {
     q("rep-details").open=true;
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     check(q("weekly-exec-summary").textContent==="Eski <img>" && state.charts.weekPair.data.datasets[1].data[0]===57,"Geçmiş rapor haftası");
+    check(q("ufuk-week-pair").querySelector("p").textContent.startsWith("18.12.2024 – 24.12.2024") && q("weekly-date-label").textContent.includes("Değerler 18.12.2024 – 24.12.2024 arasına ait."),"Grafik raporun değerleriyle aynı 7 gün "+q("weekly-date-label").textContent);
+    const goals = q("weekly-scorecard"), edge = Math.min(innerWidth,goals.getBoundingClientRect().right+1);
+    check(goals.offsetWidth>0 && goals.textContent.includes("14,2 km") && [...goals.querySelectorAll("*")].every(x=>x.offsetWidth>0 && x.getBoundingClientRect().right<=edge),"Haftalık hedefler dar ekrana sığar");
     q("week-trend-pairs").querySelector('[data-pair="hrv"]').click();
-    check(q("ufuk-week-pair").querySelector("p").textContent.includes("16.12.2024"),"Rapor haftasında biten çift");
+    check(q("ufuk-week-pair").querySelector("p").textContent.includes("11.12.2024 – 24.12.2024"),"Raporun son gününde biten çift");
     q("week-trend-pairs").querySelector('[data-pair="week"]').click();
     delay=true;
     change("report-period","2025-01-06");

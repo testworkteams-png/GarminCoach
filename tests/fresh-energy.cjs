@@ -114,7 +114,7 @@ module.exports = async (page, owner) => {
   await show("samsung","classic",412);
   assert.deepEqual(await page.evaluate(() => {
     const steps = VitalArcTodaySteps, goal = steps.goal, insights = state.biometrics[0].raw_payload.telemetry_extra.sleep_insights;
-    const plan = {title:"Örnek antrenman",why:"Örnek neden.",goal:35,done:false,min:0};
+    const plan = {title:"Örnek antrenman",fact:"Örnek neden.",goal:35,done:false,min:0};
     const card = (hours,more) => {
       insights.sleep_end_gmt = new Date(Date.now()-hours*3600000).toISOString();
       steps.goal = () => ({...plan,...more});

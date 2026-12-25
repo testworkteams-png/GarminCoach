@@ -624,15 +624,8 @@ window.VitalArcUfuk = (() => {
       return;
     }
     const status = readinessLabel(score);
-    const prior = Array.from({length:7}, (_,i) => rows.find(r => r.log_date===shiftIsoDate(recordDay,-1-i)));
-    const notes = [];
-    for (const [key,scale,unit,more,less] of [["sleep_seconds",60,"dk","uzun","kısa"],["rhr",1,"atım/dk","yüksek","düşük"]]) {
-      if (!Number.isFinite(today[key]) || today[key]<=0 || !prior.every(r => Number.isFinite(r?.[key]) && r[key]>0)) continue;
-      const diff = Math.round((today[key]-prior.reduce((sum,r)=>sum+r[key],0)/7)/scale);
-      const subject = key==="rhr" ? "dinlenik nabzın" : "uyku süren";
-      notes.push(subject+" "+(diff ? Math.abs(diff)+" "+unit+" daha "+(diff>0?more:less) : "aynı"));
-    }
-    const caption = notes.length ? "Önceki 7 güne göre " + notes.join(", ")+"." : "Günlük hazırlık puanını ve son 7 günü incele.";
+    // Sabah raporundaki farkla aynı cümle.
+    const caption = ["sleep_seconds","rhr"].map(k => VitalArcSport.note(k)).filter(Boolean).join(" ") || "Günlük hazırlık puanını ve son 7 günü incele.";
     const sleepSec = Number.isFinite(today?.sleep_seconds) && today.sleep_seconds > 0 ? today.sleep_seconds : null;
     const sleepText = sleepSec ? fmtSleepHoursCompact(sleepSec).replace("s ", " sa ").replace("dk", " dk") : null;
     const sleepScore = Number.isFinite(today?.sleep_score) && today.sleep_score > 0 ? Math.round(today.sleep_score) : null;

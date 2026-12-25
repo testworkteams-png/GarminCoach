@@ -701,13 +701,20 @@ window.VitalArcFresh = (() => {
     return list.length ? `<div class="mp-card"><div class="mp-head"><h3>Aktif enerji</h3></div><div class="mp-rows">${list.map(([name,value,note])=>
       `<div><span>${escapeHtml(name)}${note ? `<small>${escapeHtml(note)}</small>` : ""}</span><b>${escapeHtml(value)}</b></div>`).join("")}</div></div>` : "";
   }
-  // Değerin altındaki tek cümle: dönem ortalamasından farkı.
-  function saySentence(k,v,mean) {
+  // Gün görünümünde gece ölçümleri raporla aynı değere, kişinin her zamankine göre okunur.
+  const nightField = {sleep:"sleep_seconds",hrv:"hrv_nightly_avg",hr:"rhr"};
+  function usualSentence(k,v,usual) {
+    const sleep = k==="sleep", diff = Math.round(v)-Math.round(usual);
+    return Math.abs(diff)<{sleep:900,hrv:3,hr:2}[k] ? (sleep ? "Her zamanki kadar uyudun." : "Her zamanki gibi.")
+      : `Her zamankinden ${whole(measureText(k,Math.abs(diff)))} ${sleep ? (diff>0 ? "uzun" : "kısa")+" uyudun" : diff>0 ? "yüksek" : "düşük"}.`;
+  }
+  // Değerin altındaki tek cümle: dönem ortalamasından farkı. Hangi ortalama olduğu yazılır.
+  function saySentence(k,v,mean,n) {
     if (!Number.isFinite(v) || mean.count<3) return "";
     const sleep = k==="sleep", diff = (sleep ? Math.round(v/60)*60 : Math.round(v))-mean.v;
     const size = whole(k==="stress" ? Math.abs(diff)+" puan" : measureText(k,Math.abs(diff)));
     return Math.abs(diff)<({sleep:600,stress:4}[k] || 2) ? (sleep ? "Ortalaman kadar uyudun." : "Ortalamana çok yakın.")
-      : `Ortalamandan ${size} ${sleep ? (diff>0 ? "uzun" : "kısa")+" uyudun" : diff>0 ? "yüksek" : "düşük"}.`;
+      : `${n} günlük ortalamandan ${size} ${sleep ? (diff>0 ? "uzun" : "kısa")+" uyudun" : diff>0 ? "yüksek" : "düşük"}.`;
   }
   // Bugün ne yapmalı: Uyku'da yatış saati, Adım'da yürüyüş saati, HRV, nabız ve Vital Enerji'de Bugünün planı.
   // v570 — Enerji düşükken, stres yüksekken ve gece oksijeni düşükken Bugün'deki öneri yazar. Kuralı olmayan ölçümde çıkmaz.
@@ -728,7 +735,7 @@ window.VitalArcFresh = (() => {
       const best = getTodayStepsData().bestWalk, left = dayGoal(k,r,date)-readMeasure(k,r).v;
       return left>0 && best?.day===date && parseInt(best.hour,10)>=getIstanbulHour() ? box("Bugün","Yürüyüşe en uygun saat "+best.hour,"Hedefine "+measureText(k,left)+" kaldı.") : "";
     }
-    return box("Bugün",plan.title,plan.done && plan.goal ? `Bugünkü hedefin tamam, ${plan.min} dk hareket ettin.` : plan.why);
+    return box("Bugün",plan.title,plan.done && plan.goal ? `Bugünkü hedefin tamam, ${plan.min} dk hareket ettin.` : plan.fact);
   }
   // Gün görünümü: o günün ayrıntısı.
   function dayContent(k,r) {
@@ -1112,9 +1119,11 @@ window.VitalArcFresh = (() => {
       part("date").textContent = [dayName(date,m.night),time].filter(Boolean).join(" · ");
       part("value").innerHTML = k==="today_live" && Number.isFinite(v) ? arNum(v)
         : escapeHtml(measureText(k,v,lo)).replace(/ (sa|dk|bpm|ms|kat|nefes\/dk|\/ 100)(?= |$)/g,"<small> $1</small>");
+      const usual = day && nightField[k] && Number.isFinite(v) ? usualValue(nightField[k],date) : null;
       const [label,value] = day && k==="sleep" ? [scoreEstimated() ? "Tahmini puan" : "Puan",r?.sleep_score ?? "—"]
         : day && k==="bb" && Number.isFinite(te.bb_at_wake) ? ["Uyanışta",te.bb_at_wake]
         : day && k==="bb" && energyEstimate(r) ? ["Uyanışta","≈"+energyEstimate(r).wake]
+        : usual ? ["Her zamanki",measureText(k,usual)]
         : [n+" gün ort.",!mean.count ? "—" : k==="today_live" ? arNum(mean.v) : measureText(k,mean.v,mean.lo)];
       const side = part("side");
       side.innerHTML = label+"<b>"+value+"</b>";
@@ -1122,7 +1131,7 @@ window.VitalArcFresh = (() => {
       const [word,note] = measureStatus(k,r,v,band,date,day);
       part("status").innerHTML = [word && "<b>"+word+"</b>",note].filter(Boolean).join(" · ");
       part("say").hidden = !m.day || ["hr_live","bb"].includes(k);
-      part("say").textContent = part("say").hidden ? "" : saySentence(k,v,mean);
+      part("say").textContent = part("say").hidden ? "" : usual ? usualSentence(k,v,usual) : saySentence(k,v,mean,n);
       part("scene").innerHTML = dayScene(k,r,date,band);
       const first = state.biometrics?.at(-1)?.log_date;
       Object.assign(part("pick"),{min:first || "",max:today,value:date});

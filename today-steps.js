@@ -192,7 +192,9 @@
     // Dinlen bir görev değil bilgidir: kapalı kartta bekleyen iş varsa arkada kalır. Dinlenme günü sayıma girmez, gece yapılmamış hedef girer.
     const info = !done && (!goal || (night && !partial));
     return {
-      id: "train", title, why, alt, done, partial, auto: true, goal, min, info, night,
+      id: "train", title, why, alt,
+      fact: goal && why === D.aiPlan?.why ? alt || "Bugünün planı" : why, // v587 — ölçümlerin yanında yapay zekânın uyku ve nabız yorumu yinelenmez
+      done, partial, auto: true, goal, min, info, night,
       src: manualMin > 0 && manualMin >= min ? "ELLE" : (document.getElementById("mobile-watch-pill")?.textContent || "").trim(),
       prog: goal && min > 0 ? { min, goal: target } : null,
       easy: !goal || (D.readiness != null && D.readiness < 70), // v570 — hafif gün: öteki öneriler de yüklenme önermez
