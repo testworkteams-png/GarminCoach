@@ -7,7 +7,7 @@ const same = (a, b) => (typeof b === "number" ? Math.abs(Number(a) - b) < 0.06 :
 const TILES = { rhr: ["hr", "heart"], hrv: ["hrv"], spo2: ["resp_spo2", "resp"], sleep: ["sleep"], steps: ["today_live"], stress: ["stress"], energy: ["bb"], bp: ["bp"], weight: ["body"], skin_temp: ["temp"] };
 const WHY = /saatin bu|sağlamıyor|yazmıyor|yazmayan|göndermiyor|desteklemi|ölçmüyor|paylaşmıyor|izni kapalı|izin ver/i;
 const CONN = { hrv: "HRV", spo2: "SpO₂", resp: "Solunum", vo2: "VO₂ maks", skin_temp: "Cilt ısısı" };
-const PKG = /(?:com|org)\.[a-zıİ0-9_]+\.[a-zıİ0-9_.]+/i;
+const PKG = /(?:com|org)\.[a-zıİ0-9_]+\.[a-zıİ0-9_.]+|FitbitMobile|Health \/ Hea(?!lth)/i;
 
 // Bir ölçümün bir üyelikteki sonucu. Kayıt (veritabanı), listedeki satır ve ayrıntı ayrı ayrı değerlendirilir.
 function judge(dev, key, exp, db, scr) {
@@ -41,7 +41,8 @@ function judge(dev, key, exp, db, scr) {
   const known = dev.gives[key][0] === "no" ? "Gelmeyen veri" : "Gelip gelmediği doğrulanmayan veri";
   if (waiting.length) return ["bekletiyor", `${known} için ${[...new Set(waiting)].join(" ve ")} ekranında "Veri bekleniyor" yazıyor, ${why}`];
   if (WHY.test(r.detail)) return ["anlatiyor", "Gelmiyor, nedeni ayrıntıda yazıyor"];
-  if (!r.row) return ["gizli", `Gelmiyor, satır gizli, ${why}`];
+  // SpO₂ ile solunum aynı satırı paylaşır. Satırda ötekinin değeri yazıyorsa satır boş değildir.
+  if (!r.row || (["spo2", "resp"].includes(key) && /\d/.test(r.value || ""))) return ["gizli", `Gelmiyor, satır gizli, ${why}`];
   return ["bos", `Gelmiyor, listede boş satır duruyor ("${r.value}"), ${why}`];
 }
 
@@ -151,7 +152,7 @@ async function runBot(browser, dev) {
         const [state, note] = judge(dev, m, exp, db, scr);
         cells[m] = { state, note, row: scr[m].row, locked: scr[m].locked, detail: scr[m].detail.slice(0, 700) };
       }
-      const leaks = [...new Set(Object.entries(scr).filter(([k]) => k !== "tiles" && k !== "connection").flatMap(([k, r]) => ((r.row || "") + " " + r.detail).match(new RegExp(PKG, "gi"))?.map((x) => k + ": " + x) || []))];
+      const leaks = [...new Set([...Object.entries(scr).filter(([k]) => k !== "tiles" && k !== "connection").flatMap(([k, r]) => ((r.row || "") + " " + r.detail).match(new RegExp(PKG, "gi"))?.map((x) => k + ": " + x) || []), ...scr.tiles.filter(([, , t]) => PKG.test(t)).map(([tab, id]) => tab + ": " + id)])];
       entry.plans[plan] = { tier, cells, tiles: scr.tiles, connection, leaks };
       await page.evaluate(() => { document.querySelector('.nav-btn[data-tab="dashboard"]').click(); scrollTo(0, 0); });
       await B.wait(400);

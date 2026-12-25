@@ -174,7 +174,7 @@ window.VitalArcHealthDetail = (() => {
     const values = prior.map(p=>p[field]).filter(Number.isFinite);
     const v = r[field], avg = mean(values);
     const diff = Math.round((v-avg)*100)/100;
-    const src = extra.field_sources?.[field]?.s?.join(" + ") || extra.field_sources?.skin_temp?.s?.join(" + ") || extra.source_app || r.raw_payload?.source_app;
+    const src = [extra.field_sources?.[field]?.s || extra.field_sources?.skin_temp?.s || extra.source_app || r.raw_payload?.source_app].flat().map(activitySourceLabel).filter(Boolean).join(" + ");
     const last = (state.biometrics||[]).find(p=>p.log_date<date && Number.isFinite(p[field]));
     const render = (label,left,right) => `<div><span>${e(label)}</span><b>${e(left)}</b><b>${e(right)}</b></div>`;
     return dayField()+'<div class="fh-week-strip fh-calendar">'+days(7,weekEnd).reverse().map(({log_date:d})=>{

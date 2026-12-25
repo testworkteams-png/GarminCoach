@@ -10,12 +10,18 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
-- **Yerel test botları (25 Aralık, yalnız yerel; uygulama dosyaları değişmedi, canlı ve beta v580)** — `npm run bots`, yaklaşık 1 dakika. SQL, Edge, APK ve web sürümü gerekmez.
+- **Yerel v581 · Fitbit'te üç hata (25 Aralık, yayımlanmadı; canlı ve beta v580)** — `sw.js` → `vitalarc-shell-v581`, `app-updater.js` → `v581`. SQL, Edge ve APK değişmedi.
+  - **İzin nedeni:** `hc-diagnostics.js` `analyze`, Fitbit'te HRV, solunum ve cilt ısısı izni kapalıyken artık "VitalArc'ın okuma izni yok" yazar. Bu türler ayrıntı ekranındaki izin satırında da çıkar. Samsung'un yazmadığı türlerde ve Fitbit'te sahada görülmeyen SpO₂ ile VO₂ için izin istenmez, eski metin kalır.
+  - **Ölçülmeyen oksijen:** SpO₂ yoksa "Normal" yazılmaz. Solunum ölçüldüyse Bugün kutucuğu, Bugün › Tümü satırı ve Sağlık satırı solunumu nefes/dk olarak gösterir.
+  - **Kaynak adı:** `activitySourceLabel` "Health Connect (paket)" biçimini de çözer. Sağlık, ölçüm ayrıntıları, uyku kartı, hazırlık, cilt sıcaklığı ve arşiv kayıtları "Fitbit" ya da "Samsung" yazar. Ayrıntılarda "FitbitMobile)" ve "Samsung Health / Hea" görünüyordu.
+  - **Doğrulama:** `tests/fresh-permission.cjs` üç düzeltmeyi sınar. Botlarda bulgu 8'den 5'e indi, bot artık kırpılmış paket adını ve kutucuk metnini de yakalar. Gerçek Fitbit telefonunda denenmedi.
+  - **Açık:** yönetici panelindeki kullanıcı tanısı (`admin-panel.js` `dbgDiagnose`) izin kapalıyken hâlâ "Saat bu veriyi sağlamıyor" diyor.
+- **Yerel test botları (25 Aralık, yalnız yerel; canlı ve beta v580)** — `npm run bots`, yaklaşık 1 dakika. SQL, Edge, APK ve web sürümü gerekmez.
   - **Ne yapar:** yedi sentetik bot (Garmin Fenix, Garmin Lily, Samsung, Samsung + OMRON, Fitbit, Fitbit + Samsung birlikte, izinleri eksik Fitbit) yerel Supabase'te açılır. Samsung ve Fitbit verisi APK biçiminde `ingestHealthConnect` ile gider, Garmin satırları doğrudan eklenir. Her bot Temel, Plus ve Pro ile, biri ayrıca deneme ve süresi dolmuş üyelikle açılır. Kayıt, Bugün › Tümü satırı, ayrıntı ve Sağlık kutucukları karşılaştırılır. Su, ilaç, tansiyon ve EKG uygulamanın formlarından girilir. Hesaplar sonunda silinir.
   - **Dosyalar:** `scripts/bots/devices.cjs` (cihaz profilleri ve her bilginin kaynağı), `run.cjs`, `main.cjs`, `report.cjs`, `scripts/local/lab.py` `bots` kipi. Rapor `.local-reports/bots/rapor.html`, depoya girmez. Yeni saat eklemek için `DEVICES` listesine profil yazılır.
   - **Güvence:** üç kontrol botunda uygulama bilerek bozulur (kayıttaki değer, listedeki değer, gizlenen satır). Yakalanmazsa komut hata verir ve rapor yazılmaz.
   - **İlk sonuç:** APK biçimiyle gönderilen 116 Samsung ve Fitbit değerinin hepsi doğru kaydedildi ve göründü. Doğrudan eklenen 78 Garmin değerinin hepsi doğru göründü (yalnız gösterim). Aynı değer her üyelikte yeniden sayılır. Sorunlar verinin gelmediği yerlerde.
-  - **Bulunan hatalar, düzeltilmedi:** (1) `hc-diagnostics.js` `analyze`, Fitbit'te HRV, solunum ve cilt ısısı izni kapalıyken izin satırı yerine "Saatin bu veriyi sağlamıyor" yazıyor, çünkü yetenek listesine izinden önce bakıyor. (2) `app.js` `spo2Status`, SpO₂ yokken solunum varsa "-- Normal" yazıyor. (3) Sağlık › HRV satırında kaynak "Health Connect (com.fitbit.FitbitMobile)" görünüyor.
+  - **Bulunan üç hata** v581'de düzeltildi (alttaki kayıt).
   - **Geliştirme önerileri:** saatin göndermediği veri için "Veri bekleniyor" yazılması, gizlenen ölçümün nedeninin yazmaması, Bugün listesinde uyku puanının tahmini olduğunun yazmaması, EKG'nin elle eklenmesinin Temel'de kapalı olması (karar kullanıcının).
   - **Sınır:** bot gerçek saatin ne gönderdiğini bulamaz, bu bilgi saha kayıtlarından alındı. Fitbit'te kat, tansiyon ve kilo, Samsung'da kilo doğrulanmadı. Garmin Lily profili uygulamanın cihaz listesinden alındı, sahada doğrulanmadı. Garmin bağlantısı, APK'nın Health Connect okuması, fotoğraf ve PDF okuma, YZ ve telefonun izin pencereleri sınanmadı.
 - **Android v1.0.80 yayında (25 Aralık, kod 180, `main` `f9e68c0`, içindeki web v580) · ilaç ve hatırlatma bildirimleri, tek tür izin** — rutin, bildirim gönderilmedi. Web, SQL ve Edge bu yayında değişmedi.
@@ -1634,6 +1640,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **Yerel v581 · 25 Aralık 2026** — Fitbit'te izin kapalıyken doğru neden, ölçülmeyen SpO₂ için "Normal" yazılmaması, kaynakta paket adı yerine marka adı. Yayımlanmadı.
 - **25 Aralık 2026 · Yerel test botları** — `npm run bots`: yedi cihaz profili, üyelikler ve elle giriş yerelde sınanır, cihaz ve veri raporu üretilir. Uygulama sürümü değişmedi.
 - **25 Aralık 2026 · Android v1.0.80** — Aynı saatteki ilaçlar tek bildirimde, birleşik hatırlatma ertelenebilir, yanıtsız ilaca isteğe bağlı tek tekrar. Eksik izinde yalnız ilgili izin sorulur.
 - **25 Aralık 2026 · Canlı v580 (v576–v580 birlikte) + Edge `garmin-coach-engine` v154** — Saatin kendi algıladığı yürüyüşler "Günlük hareket" bölümüne ayrıldı, Özet yalnız antrenmanları sayıyor. Yanlış düşen kayıt ayrıntıdan taşınır ve orada kalır.

@@ -1810,9 +1810,11 @@ function renderHomeLiveCockpit(latest) {
   const spo2MinVal = nightRec.spo2_min != null ? Number(nightRec.spo2_min) : null;
   const respNightVal = nightRec.sleep_respiration_avg != null ? Number(nightRec.sleep_respiration_avg) : null;
   const spo2Warn = Number(s.spo2_warn_threshold ?? 91);
-  const spo2Status = spo2Val == null && respNightVal == null
+  // Oksijen ölçülmediyse değerlendirme yazılmaz, varsa ölçülen solunum gösterilir.
+  const respOnly = spo2Val == null && respNightVal != null ? String(respNightVal).replace(".", ",") : null;
+  const spo2Status = spo2Val == null
     ? "Veri yok"
-    : spo2Val == null || spo2Val >= 94
+    : spo2Val >= 94
       ? "Normal"
       : spo2Val > spo2Warn
         ? "İyi"
@@ -1988,11 +1990,12 @@ function renderHomeLiveCockpit(latest) {
       },
       resp_spo2: withSrc({
         key: "resp_spo2",
-        label: caps.respiration === false ? "Pulse Ox" : "SpO₂",
-        val: spo2Val != null ? `%${Math.round(spo2Val)}` : "--",
-        sub: `${spo2Status}${nightSuffix}`,
+        icon: respOnly ? "resp" : null,
+        label: respOnly ? "Solunum" : caps.respiration === false ? "Pulse Ox" : "SpO₂",
+        val: respOnly || (spo2Val != null ? `%${Math.round(spo2Val)}` : "--"),
+        sub: `${respOnly ? "nefes/dk" : spo2Status}${nightSuffix}`,
         subColor: "var(--text-secondary)",
-      }, nightRec, "spo2"),
+      }, nightRec, respOnly ? "respiration" : "spo2"),
       today_live: withSrc({
         key: "today_live",
         label: "Adım",
@@ -2009,7 +2012,7 @@ function renderHomeLiveCockpit(latest) {
       resp_spo2: vitalCatalog.resp_spo2,
       sleepScore,
       hrvStatus,
-      watch: nightRec?.raw_payload?.telemetry_extra?.source_app || null,
+      watch: activitySourceLabel(nightRec?.raw_payload?.telemetry_extra?.source_app),
     };
     window.VitalArcHealthHub?.render?.();
     window.VitalArcTodaySteps?.render?.();
@@ -2145,7 +2148,7 @@ function renderHomeLiveCockpit(latest) {
       .map(
         (v) => `
       <button type="button" class="vital-tile" data-vital="${escapeHtml(v.key)}"${v.tone ? ` data-tone="${v.tone}"` : ""} data-on-click="openMeasureDetail('${escapeHtml(v.key)}')"${v.title || v.tone ? ` title="${escapeHtml([v.title, v.tone ? `Durum: ${TONE_WORD[v.tone]}` : ""].filter(Boolean).join(" · "))}"` : ""}>
-        <span class="vital-tile-lbl">${VitalArcFresh.icon(v.key)}${escapeHtml(v.label)}${v.tone ? `${v.tone === "good" ? "" : '<i class="vital-tone-dot" aria-hidden="true"></i>'}<span class="sr-only">, ${TONE_WORD[v.tone]}</span>` : ""}</span>
+        <span class="vital-tile-lbl">${VitalArcFresh.icon(v.icon || v.key)}${escapeHtml(v.label)}${v.tone ? `${v.tone === "good" ? "" : '<i class="vital-tone-dot" aria-hidden="true"></i>'}<span class="sr-only">, ${TONE_WORD[v.tone]}</span>` : ""}</span>
         <strong class="vital-tile-val">${VitalArcFresh.value(v)}</strong>
         ${VitalArcFresh.shape(v.key, allBio, shapeNow)}
         <span class="vital-tile-sub" style="color:${v.subColor};">${escapeHtml(v.sub)}</span>
@@ -2187,8 +2190,8 @@ function renderHomeLiveCockpit(latest) {
     {
       key: "resp_spo2",
       label: caps.respiration === false ? "Pulse Ox (SpO₂)" : "Solunum & Pulse Ox",
-      val: spo2Status,
-      meta: respSubParts.join(" · "),
+      val: respOnly ? `${respOnly} nefes/dk` : spo2Status,
+      meta: respOnly ? ["Gece solunumu", !nightIsToday ? nightDateShort : null].filter(Boolean).join(" · ") : respSubParts.join(" · "),
       pct: spo2Val != null ? clampPct(spo2Val, 20, 100) : 10,
       color: "#38bdf8",
     },
@@ -4802,9 +4805,12 @@ const ACTIVITY_SOURCE_LABELS = {
   "com.mi.health": "Xiaomi",
   "com.strava": "Strava",
   "Health Connect": "Health Connect",
+  "Samsung Health / Health Connect": "Samsung",
 };
+// v581 — Günlük kayıtlarda kaynak "Health Connect (paket adı)" biçiminde gelir, parantezdeki paketin adı yazılır.
 function activitySourceLabel(src) {
-  const key = String(src || "").trim();
+  const text = String(src || "").trim();
+  const key = text.match(/\(([\w.]+)\)$/)?.[1] || text;
   if (!key) return null;
   if (ACTIVITY_SOURCE_LABELS[key]) return ACTIVITY_SOURCE_LABELS[key];
   const last = key.split(".").pop() || key;
@@ -7163,11 +7169,11 @@ function arDetailHtml(iso, b, bp, w) {
   const line = (k, v, src) =>
     v == null ? "" : `<div class="ar-dl"><span>${escapeHtml(k)}</span><strong class="mono">${escapeHtml(v)}</strong>${src ? `<em>${escapeHtml(src)}</em>` : ""}</div>`;
   const extra = b?.raw_payload?.telemetry_extra;
-  const watch = extra?.source_app || b?.raw_payload?.source_app || "Kaynak belirtilmemiş";
+  const watch = activitySourceLabel(extra?.source_app || b?.raw_payload?.source_app) || "Kaynak belirtilmemiş";
   const source = key => {
     if (key === "steps" && b?.manual?.steps == null && extra?.steps_sources?.used)
-      return extra.steps_sources.used === "all" ? "Health Connect toplamı" : extra.steps_sources.used;
-    if (b?.manual?.[key] == null) return extra?.field_sources?.[key]?.s?.join(" + ") || watch;
+      return extra.steps_sources.used === "all" ? "Health Connect toplamı" : activitySourceLabel(extra.steps_sources.used);
+    if (b?.manual?.[key] == null) return extra?.field_sources?.[key]?.s?.map(activitySourceLabel).join(" + ") || watch;
     const original = b.original?.[key];
     return original == null ? "Elle girildi" : `Elle · önceki ${arNum(original)}`;
   };
@@ -7283,11 +7289,11 @@ function renderArchiveNow() {
         if (!Array.isArray(origins)) continue;
         if (!byMetric.has(label)) byMetric.set(label,new Map());
         const counts = byMetric.get(label);
-        for (const src of new Set(origins)) counts.set(src,(counts.get(src)||0)+1);
+        for (const src of new Set(origins.map(activitySourceLabel))) counts.set(src,(counts.get(src)||0)+1);
       }
       const apps = Object.values(extra?.field_sources || {}).flatMap(f => f.s || []);
-      if (!apps.length) record(extra?.source_app || b.raw_payload?.source_app || "Günlük · kaynak belirtilmemiş",day);
-      apps.forEach(app => record(app,day));
+      if (!apps.length) record(activitySourceLabel(extra?.source_app || b.raw_payload?.source_app) || "Günlük · kaynak belirtilmemiş",day);
+      apps.forEach(app => record(activitySourceLabel(app),day));
     }
     for (const r of bpMap.get(day) || []) record(window.VitalArcCardio?.bpDevice?.(r)?.long || r.source,day);
     for (const r of wMap.get(day) || []) record(AR_BODY_SRC[r.source] || "Tartı",day);
@@ -7297,9 +7303,9 @@ function renderArchiveNow() {
     const raw = bioMap.get(day)?.raw_payload?.telemetry_extra?.steps_sources?.by_origin || {};
     const apps = Object.keys(raw).sort();
     apps.forEach((app,i) => {
-      record(app,day);
+      record(activitySourceLabel(app),day);
       for (const other of apps.slice(i+1)) {
-        const key = app + " / " + other;
+        const key = activitySourceLabel(app) + " / " + activitySourceLabel(other);
         if (!stepPairs.has(key)) stepPairs.set(key,[]);
         stepPairs.get(key).push({day,a:raw[app],b:raw[other]});
       }

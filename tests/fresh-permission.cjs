@@ -90,6 +90,33 @@ module.exports = async (page, owner) => {
   assert.deepEqual(out.yeni,{...ayni,uyku:"only,sleep",kart:"only,sleep,menstruation",kontrol:"only,sleep",sonraki:"only,menstruation",rotaVeHrv:"only,hrv",
     antrenman:"only,exercise",rota:"ayarlar",tansiyon:"only,blood_pressure"});
 
+  // v581 — Fitbit'te izin kapalıysa neden izindir. Samsung'un yazmadığı ve Fitbit'te görülmeyen türler için izin istenmez.
+  const fitbit = await page.evaluate(types => {
+    const saved = {settings:state.settings,bio:state.biometrics}, watch = ["hrv","respiration","skin_temp","spo2"];
+    const why = (brand,granted) => {
+      const diag = {scope:"full",types:Object.fromEntries(types.map(k => [k,{granted:granted || !watch.includes(k),count:watch.includes(k) ? 0 : 3}]))};
+      const rows = VitalArcHcDiag.analyze(diag,{device_brand:brand,device_capabilities:GarminProfile.getModelCapabilities(brand,"")}).rows;
+      return watch.map(k => rows.find(r => r.key===k).state).join(",");
+    };
+    const day = getIstanbulTodayIso(), text = s => document.querySelector(s)?.innerText.replace(/\s+/g," ").trim() || "";
+    const show = row => {
+      state.settings = {...saved.settings,device_brand:"fitbit",device_model:"",device_capabilities:null,home_layout:{ufuk_vitals:["resp_spo2","hr","hrv","sleep"]}};
+      state.biometrics = Array.from({length:7},(_,i) => ({log_date:shiftIsoDate(day,-i),steps:4000,rhr:54,hrv_nightly_avg:50,sleep_seconds:25200,...row,
+        raw_payload:{telemetry_extra:{source_app:"Health Connect (com.fitbit.FitbitMobile)"}}}));
+      renderDashboard();
+      return text('#home-vitals-strip [data-vital="resp_spo2"]');
+    };
+    try {
+      return {why:[why("fitbit",false),why("fitbit",true),why("samsung",false)],solunum:show({sleep_respiration_avg:14.3}),oksijen:show({sleep_respiration_avg:14.3,spo2_avg:96}),
+        kaynak:[state._hubVitals.watch,...["Samsung Health / Health Connect","com.fitbit.FitbitMobile","Garmin","Health Connect",""].map(activitySourceLabel)]};
+    } finally { state.settings = saved.settings; state.biometrics = saved.bio; renderDashboard(); }
+  },types);
+  assert.deepEqual(fitbit.why,["perm,perm,perm,unsupported","unsupported,unsupported,unsupported,unsupported","unsupported,unsupported,unsupported,perm"]);
+  assert.match(fitbit.solunum,/^Solunum.*14,3 nefes\/dk/);
+  assert.doesNotMatch(fitbit.solunum,/Normal|--/);
+  assert.match(fitbit.oksijen,/^SpO₂.*%96 Normal/);
+  assert.deepEqual(fitbit.kaynak,["Fitbit","Samsung","Fitbit","Garmin","Health Connect",null]);
+
   // Android tarafı: rota dışındaki her tür, tanının baktığı kayıt türüyle istenir. Arka plan ve geçmiş izni karışmaz.
   const yml = fs.readFileSync(".github/workflows/build-android-apk.yml","utf8");
   const only = yml.split('if (kinds.contains("only")) {')[1].split("val perms = mutableSetOf")[0];

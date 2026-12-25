@@ -171,6 +171,9 @@
     }
   }
 
+  // v581 — Yetenek listesinde kapalı başlayan ama Fitbit'in yazdığı sahada görülen türler. İzin kapalıysa neden saat değil izindir.
+  const FITBIT_WRITES = ["hrv", "respiration", "skin_temp"];
+
   // ---- Değerlendirme ----
   // Dönen satır: { key, label, group, state, title, hint, sources }
   // state: ok | perm | nodata | notsynced | unsupported | error | skip
@@ -192,7 +195,8 @@
         .sort((a, b) => b[1] - a[1])
         .map(([pkg, n]) => ({ pkg, name: appName(pkg), n }));
       const row = { key, label, group, sources: srcs, count: t.count || 0, more: Boolean(t.more) };
-      const capOff = group === "watch" && cap && caps[cap] === false && !(t.count > 0);
+      const permFirst = !t.granted && String(s.device_brand || "").toLowerCase() === "fitbit" && FITBIT_WRITES.includes(key);
+      const capOff = group === "watch" && cap && caps[cap] === false && !(t.count > 0) && !permFirst;
       if (capOff) {
         row.state = "unsupported";
         row.title = "Saatin bu veriyi sağlamıyor";

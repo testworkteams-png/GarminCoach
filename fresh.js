@@ -233,7 +233,7 @@ window.VitalArcFresh = (() => {
         `Geçen gece, önceki 7 gecenin ortalamasından <b>${Math.abs(diff)} dk daha ${diff > 0 ? "uzun" : "kısa"} uyudun.</b>`;
     }
     const wake = sleepClock(sleepTsMs(series[6].raw_payload?.telemetry_extra?.sleep_insights?.sleep_end_gmt));
-    const meta = [source === "all" ? "Health Connect" : source, wake].filter(Boolean).join(" · ");
+    const meta = [source, wake].filter(Boolean).join(" · ");
     const device = meta ? `<small>${escapeHtml(meta)}</small>` : "";
     sleepButton.innerHTML = `<span>Geçen gece<strong>${fmtSleepHoursCompact(seconds).replace("s ", " sa ").replace("dk", " dk")}</strong>${device}</span>
       <span><span class="fresh-bars" aria-hidden="true">${bars}</span>Son 7 gece</span><span>${summary}</span>`;
@@ -275,9 +275,10 @@ window.VitalArcFresh = (() => {
       weekButton.setAttribute("aria-label", title + ". " + hint + ". Hazırlık ayrıntıları");
     }
     const extra = today?.raw_payload?.telemetry_extra;
-    const source = extra?.multi_watch?.join?.(" + ") || extra?.source_app || today?.raw_payload?.source_app;
+    const names = list => [list || extra?.source_app || today?.raw_payload?.source_app].flat().map(s=>s==="all" ? "Health Connect" : activitySourceLabel(s)).filter(Boolean).join(" + ");
+    const source = names(extra?.multi_watch);
     VitalArcUfuk.render(today, rows);
-    renderUfukSleep(rows, series, extra?.field_sources?.sleep?.s?.join(" + ") || extra?.source_app || today?.raw_payload?.source_app);
+    renderUfukSleep(rows, series, names(extra?.field_sources?.sleep?.s));
     const parts = today && score != null ? computeClientReadinessComponents(today).filter(c=>c.seen) : [];
     document.getElementById("fresh-values").innerHTML =
       `<p class="fresh-score"><strong>${score == null ? "—" : Math.round(score)}</strong> ${escapeHtml(status)}</p>` +
@@ -288,7 +289,7 @@ window.VitalArcFresh = (() => {
         return `<span>${date.slice(8)}.${date.slice(5,7)}<b>${v == null ? "—" : Math.round(v)}</b></span>`;
       }).join("") + "</div>" +
       dailySummaryCards(today) +
-      (parts.length ? `<p>Kaynak · ${escapeHtml(source === "all" ? "Health Connect" : source || "Belirtilmemiş")} · ${escapeHtml(when)}</p>
+      (parts.length ? `<p>Kaynak · ${escapeHtml(source || "Belirtilmemiş")} · ${escapeHtml(when)}</p>
         <b>Ölçümler ve ağırlıkları</b>` : "") + parts.map((c) =>
         `<p class="readiness-part">${escapeHtml(c.label)} <b>${escapeHtml(c.raw)}</b></p>`
       ).join("") + "<p>0–44 Dinlenme zamanı · 45–59 Toparlanıyorsun · 60–79 Dengedesin · 80–100 Formdasın</p>";
