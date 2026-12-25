@@ -1158,6 +1158,9 @@ html[data-ufuk] .tab-panel .auth-hint-box { color:var(--sea-ink); background:var
 html[data-ufuk] #tab-health :is(#lab-triage-hero,#med-card,#med-manage-acc) {
   background:var(--sea-card); border-radius:var(--ufuk-radius); padding:14px; border:none;
 }
+html[data-ufuk] #health-panel-meds { gap:8px; }
+html[data-ufuk] #tab-health .lab-ai-box { padding-right:14px; }
+html[data-ufuk] #tab-health .lab-ai-refresh-btn { width:44px; }
 html[data-ufuk] #tab-health .health-triage-label { font:var(--ufuk-label); color:var(--sea-ink); }
 html[data-ufuk] #tab-archive .ar-head .ar-title { display:none; }
 html[data-ufuk] .tab-panel .ar-back { border:0; border-radius:14px; background:transparent; color:var(--sea-accent); }

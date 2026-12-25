@@ -342,7 +342,9 @@ html[data-family="fresh"] :is(.notif-drawer,.notif-item,#med-card,#med-manage-ac
 }
 html[data-family="fresh"] :is(.notif-item.unread,#alerts-drawer-list .fm-card) { background: var(--sea-mint); }
 html[data-family="fresh"] :is(.fh-day,#alerts-drawer-list .fm-card) { margin: 10px; font-size: .875rem; }
-html[data-family="fresh"] :is([data-cy-day],[data-med-slot],.med-week-strip button) { min-height: 44px; }
+html[data-family="fresh"] :is([data-cy-day],.med-week-strip button) { min-height: 44px; }
+html[data-family="fresh"] .med-check { position: relative; }
+html[data-family="fresh"] .med-check::after { content: ""; position: absolute; inset: -8px; }
 html[data-family="fresh"] #scale-reminder-card > .st-group-body { display: none; }
 
 /* Spor ve analiz */

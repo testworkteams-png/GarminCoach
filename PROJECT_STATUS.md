@@ -10,6 +10,11 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Beta v585 · İlaçlar ve Tahlil ekranında yerleşim düzeltmeleri (25 Aralık, canlı v580)** — `sw.js` → `vitalarc-shell-v585`, `app-updater.js` → `v585`. SQL, Edge ve APK gerekmez.
+  - **İlaçlar:** işaret dairesi oval görünüyordu, çünkü genel 44 piksel yükseklik kuralı 32 piksellik daireyi uzatıyordu. Daire artık yuvarlak, dokunma alanı görünmez bir çevreyle yine 44 piksel. "Günlük plan" ile "İlaçları yönet" kartları birbirine yapışıktı, aralarında 8 piksel var.
+  - **Tahlil:** "Klinik özet" kartında yazı ve yenile düğmesi sağ kenara dayanıyordu. Kartın sağ boşluğu soluyla aynı, düğme 44×44.
+  - **Doğrulama:** `tests/fresh-health.cjs`. Yeni test eski kodda kırıldı, beş bozma denemesi yakalandı. İki temada, 320 ve 390 genişlikte bakıldı.
+  - **Sahip telefonunda v584 kontrolü (Garmin, Android v1.0.80):** dört sekmede ve alt sekmelerde bozuk ya da eksik metin yok. Antrenman ayrıntısı, harita, grafik ve "Günlük harekete taşı" satırı düzgün. Hatırlatma zamanında çıktı, sonraki kuruldu. "En sakin aralık" satırı henüz görülmedi. v581–v583'ün Samsung ve Fitbit kısımları bu hesapta görünmez.
 - **Beta v584 · Garmin nabız ikazında en sakin aralık (25 Aralık, `staging` `5f12fa1`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v584`, `app-updater.js` → `v584`. Bu iş için SQL, Edge ve APK gerekmez; aynı daldaki v583 Edge ve APK ister.
   - **Neden:** Garmin dinlenik nabzı günlük tek sayı olarak gönderir, ölçüm saati yoktur.
   - **Kural:** `fresh-health.js` `calmSpan`. `hr_2min` eğrisinde ortalamanın en düşük olduğu yarım saat bulunur (15 dilimin en az 12'si ölçülmüş olmalı, eşitlikte erken olan). İkaz kartında "En sakin aralık · hesaplanan" satırı ve "Neden?" altında açıklaması çıkar.
@@ -1661,6 +1666,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **Beta v585 · 25 Aralık 2026** — İlaçlar ekranında yuvarlak işaret dairesi ve kartlar arasında boşluk, Tahlil'de "Klinik özet" kartının sağ boşluğu. Canlıda değil.
 - **Yerel · 25 Aralık 2026** — Samsung ve Fitbit antrenmanında nabız grafiği ve bölgeleri seansın tamamını kapsar. Yayımlanmadı, Edge ve yeni Android sürümü gerekir.
 - **Beta v584 · 25 Aralık 2026** — Garmin dinlenik nabız ikazında nabzın en sakin yarım saati, hesaplanan değer olarak. Canlıda değil.
 - **Beta v583 · 25 Aralık 2026** — Samsung antrenmanlarında hız ve güç grafiği, ortalama güç. Canlıda değil, veri için Edge ve yeni Android sürümü de gerekir.

@@ -328,6 +328,21 @@ module.exports = async page => {
     med.half_tablet_times=[];
     const history = GarminMeds.historyForDate(getIstanbulTodayIso());
     if(logs.length!==1 || history[0].dose!=="½ tablet" || !history[0].taken || history[1].taken) throw Error("Doz geçmişi");
+    // v585 — İşaret dairesi yuvarlak, dokunma alanı 44 piksel. "Günlük plan" ile "İlaçları yönet" kartları ayrı durur.
+    openHealthSection("meds");
+    const dose = document.querySelector("#med-today-list .med-check");
+    dose.scrollIntoView({block:"center"});
+    const at = dose.getBoundingClientRect(), hit = dy=>document.elementFromPoint(at.x+at.width/2,at.y+at.height/2+dy)===dose;
+    if(!(at.width>0) || at.width!==at.height || !hit(-21) || !hit(21)) throw Error("İlaç işaret dairesi "+at.width+"×"+at.height);
+    const gap = document.querySelector("#med-manage-acc").getBoundingClientRect().top-document.querySelector("#med-card").getBoundingClientRect().bottom;
+    if(!(gap>=8)) throw Error("İlaç kartları yapışık "+gap);
+    // v585 — Tahlil › Klinik özet: yenile düğmesi kare, kartın sağ kenarına yapışmaz.
+    openHealthSection("labs");
+    const lab = document.querySelector("#lab-ai-box"), wasHidden = lab.classList.contains("hidden");
+    lab.classList.remove("hidden");
+    const card = lab.getBoundingClientRect(), redo = document.querySelector("#btn-lab-ai-refresh").getBoundingClientRect();
+    lab.classList.toggle("hidden",wasHidden);
+    if(!(redo.width>0) || redo.width!==redo.height || !(card.right-redo.right>=12)) throw Error("Klinik özet düğmesi "+redo.width+"×"+redo.height+", boşluk "+(card.right-redo.right));
     GarminMeds.reset();
   });
   await page.evaluate(async()=>{
