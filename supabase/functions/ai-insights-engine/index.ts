@@ -1518,20 +1518,19 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "sendTestPush") {
-      const gen = await generateOrFetchInsightForUser(
-        supabase,
-        userId,
-        { ...activeSettings, ai_insights_enabled: true },
-        integ?.gemini_api_key || null,
-        ist.dateStr,
-        false,
-        allowSysGemini
-      );
-      const insightObj = gen.insight || {
+      // Deneme bildirimi özet üretmez, kayıt yazmaz: bugünün hazır özeti, yoksa örnek metin gider.
+      const { data: todays } = await supabase
+        .from("ai_insights")
+        .select("id, title, summary, action_tip")
+        .eq("user_id", userId)
+        .eq("date", ist.dateStr)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      const insightObj = todays?.[0] || {
         id: `test-${ist.dateStr}`,
-        title: "Günlük AI Özeti Hazır",
-        summary: "Garmin biyometrik verilerin ve toparlanma eğrin analiz edildi; bugünkü yük dengen kontrol altında.",
-        action_tip: "Bildirime dokunup uygulamadaki kartta Faydalı veya Geliştir ile oylayabilirsin.",
+        title: "Deneme Bildirimi",
+        summary: "Günün özeti hazır olduğunda buna benzer bir bildirim gelir.",
+        action_tip: "Bildirime dokununca uygulamadaki özet kartı açılır.",
       };
       const pushRes = await sendFcmAndInAppNotification(
         supabase,

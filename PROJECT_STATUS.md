@@ -47,6 +47,10 @@
     - Haftalık hareket hedefinde iki farklı sayı var. Bugün › Hedeflerin (`onboarding.js` `goalTiles`) zihin seansları dahil toplam süreyi, Antrenman (`fresh-sport.js` `week().active`) nabzın yükseldiği dakikayı aynı hedefe bölüyor.
     - İlaçlar'daki gün kutusunda geniş gün adı ("Cum 25") iki satıra kırılıyor (`health-meds.js`).
     - Bugün › Hedeflerin › Koşu kutusunda "Antrenman sekmesi" yazısı kesiliyor (`onboarding.js`).
+- **Yerel, sunucu yayını bekliyor · "Test bildirimi gönder" çalışıyor (25 Aralık, `ai-insights-engine`; canlı v45)** — web sürümü, SQL ve APK gerekmez. Yayın ayrı onay ister.
+  - **Neden:** `sendTestPush` tanımsız `allowSysGemini` adını kullanıyor, özet üreticisini eski biçimiyle çağırıyordu. Düğme her zaman "Sunucu hatası oluştu" veriyordu.
+  - **Kural:** düğme özet üretmez ve kayıt yazmaz. Bugünün hazır özeti varsa onu, yoksa ölçüm yorumu içermeyen örnek metni gönderir.
+  - **Doğrulama:** `tests/daily-insight.cjs` isteğin tamamını sahte veritabanı ve sahte Firebase ile çalıştırır. Eski kodda canlıdaki hatayı üretir. Tip denetimi hatasız. Gerçek telefona gönderim yayından sonra denenmeli.
 - **Canlı Edge v45 · Günün özeti kısa geceyi övmüyor (25 Aralık, `ai-insights-engine`, `main` `2ebf21c`)** — web sürümü, SQL ve APK gerekmez.
   - **Kural:** ölçü sabah raporuyla aynı. Gece, hedefin ya da son 7 kaydın ortalamasının en az 1 saat altındaysa uykuyu övmemesi söylenir. Uyku hedefi de özete gider (`goals` iki ayar sorgusuna eklendi). Uyku süresi yoksa kural yazılmaz.
   - **HRV:** 14 günlük ortalamanın en az 4 ms altındaysa yüksek ya da iyi diye anlatmaması söylenir. Eşik hazır metnin kullandığı eşiktir.
@@ -55,7 +59,6 @@
   - **Yayın:** kullanıcının açık onayı ve iki Mac onayıyla, `edge/gunun-ozeti` dalından. Pages `51794803929`, VitalArc Tests `51794804001` ve Edge `51795233108` başarılı, sunucuda v45 doğrulandı. Canlı web v580 (57/57 dosya aynı), beta v587.
   - **Etki:** yazılmış özet değişmez. Yayından sonra ilk kısa gecenin özeti okunmalı.
   - **Kapsam dışı:** koç sohbeti dün gecenin yalnız puanını alıyor, süresini almıyor.
-  - **Açık (önceden vardı):** `sendTestPush` tanımsız `allowSysGemini` adını kullanıyor. "Test bildirimi gönder" düğmesi büyük olasılıkla hata veriyor, denenmedi.
 - **Canlı Edge v155 · Sabah raporu kısa geceyi övmüyor (25 Aralık, `garmin-coach-engine`, `main` `7db93d3`)** — web sürümü, SQL ve APK gerekmez.
   - **Neden:** rapora yalnız uyku puanı gidiyordu, dün gecenin süresi gitmiyordu. Puan iyiyse plan cümlesi kısa bir geceyi övebiliyor, aynı ekrandaki uyku süresi satırıyla çelişiyordu.
   - **Kural:** `runDailyAnalysisForUser`. Rapora gecenin süresi ve kişinin hedefi yazılır. Süre, hedefin ya da 7 günlük ortalamanın en az 1 saat altındaysa uykuyu övmemesi söylenir. Planın türü ve süresi yine hazırlık kuralından gelir.
