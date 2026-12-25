@@ -10,6 +10,12 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Beta v589 · Doz işaretlenince Bugün hemen yenilenir (25 Aralık, yalnız beta; canlı v580)** — `sw.js` → `vitalarc-shell-v589`, `app-updater.js` → `v589`. v588'in açık bıraktığı iki yazı ve aynı ekrandaki bir eksik. SQL, Edge ve APK gerekmez.
+  - **İlaç günleri:** yüzde "%50" biçiminde yazılır.
+  - **İlaç kutusu:** Bugün › Hedeflerin'de günün bütün dozları işaretliyse "Dozların tamam", değilse "Dozlarını işaretle" yazar. O gün doz yoksa eski yazı kalır.
+  - **Eski kalan plan satırı:** İlaçlar'da doz işaretleyip Bugün'e dönünce plan "dozu işaretlenmedi" demeye devam ediyordu, işaretleme plana haber vermiyordu. `health-meds.js` `renderToday` artık planı ve kutuyu birlikte yeniler (`onboarding.js` `redrawGoals`). Ayarlar değiştiyse (çıkış, başka hesap) önceki kart yeniden çizilmez.
+  - **Doğrulama:** `tests/fresh-health.cjs`, sekiz bozma denemesi yakalandı.
+  - **Değiştirilmedi:** yüzdeyi sonda yazan başka yerler var: etiket ve tahlil tarama ilerlemesi (`health-meds.js`, `lab-reports.js`, `index.html`), uygulama indirme ilerlemesi (`app-updater.js`), tansiyon ilişki satırı (`cardio-bp-ecg.js`), yönetim paneli (`admin-panel.js`).
 - **Beta v588 · Haftalık hedef tek sayı, Klinik özet ilaçlarla yenileniyor (25 Aralık, `staging` `4a00f25`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v588`, `app-updater.js` → `v588`. v585 telefon turundaki dört kusur. SQL, Edge ve APK gerekmez.
   - **Haftalık hedef:** Bugün ve Antrenman ekranında ölçü nabzın yükseldiği dakikadır, zihin seansları sayılmaz (`app.js` `activeMinutes`). Bugün › Hedeflerin kutusu, "Planın tamam" satırı ve akıllı hedefin "Düne kadar" satırı Antrenman ile aynı sayıyı yazar. Kutunun adı da oradaki gibi "Aktif dakika" oldu. Hafta toplamı 0 ise "Planın tamam" satırı yüzde yazmaz.
   - **Etki:** akıllı hedef açıksa günlük antrenman süresi biraz uzayabilir, çünkü haftadan kalan süre artık aktif dakikayla hesaplanır. Sınırlar aynı: en çok 60 dk, alışılmış sürenin en çok 10 dk üstü, hafif günde en çok 20 dk.
@@ -19,7 +25,7 @@
   - **İlaç günleri:** gün adı üstte, sayısı altta.
   - **Doğrulama:** `tests/fresh-goal.cjs`, `tests/fresh-health.cjs`, `tests/fresh.cjs`. Yeni testler eski kodda kaldı, 22 bozma denemesi yakalandı.
   - **Yayın:** Pages `51801500794` ve VitalArc Tests `51801500804` başarılı, betadaki 61 dosya kayıtla aynı. Sahip telefonunda (yalnız okuma) dört düzeltme de göründü: Bugün ve Antrenman aynı sayıyı yazıyor, kutu yazıları kesilmiyor, ilaç günleri aynı düzende. Klinik özet ilk açılışta bir kez yenilendi, ikinci açılışta yenilenmedi. Canlı web, Edge ve APK değişmedi.
-  - **Açık (yalnız yazı):** ilaç günlerinde yüzde "50%" biçiminde, Türkçe yazımı "%50". Bugün › Hedeflerin ilaç kutusu, bütün dozlar işaretliyken de "Dozlarını işaretle" yazıyor (`onboarding.js`, sabit metin).
+  - **Açık kalan iki yazı (v589'da düzeldi):** ilaç günlerinde yüzde "50%" biçiminde, Türkçe yazımı "%50". Bugün › Hedeflerin ilaç kutusu, bütün dozlar işaretliyken de "Dozlarını işaretle" yazıyor (`onboarding.js`, sabit metin).
 - **Beta v587 · Raporlarda tek ölçü (25 Aralık, `staging` `2f55b32`, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v587`, `app-updater.js` → `v587`. v586 telefon turundaki beş kusurun web tarafı. SQL, Edge ve APK gerekmez.
   - **Her zamanki değer:** `app.js` `usualValue`, önceki 14 günün ortancasıdır ve en az 3 kayıt ister. Sabah raporu, uyku, HRV ve dinlenik nabzın Gün görünümü ile Bugün halkasının ekran okuyucu metni aynı farkı söyler. Dönem görünümünde cümle ortalamayı adıyla yazar ("7 günlük ortalamandan").
   - **Yapay zekâ gerekçesi:** rapor ve ölçüm ekranındaki "Bugün" satırı, plan yapay zekâdan geldiyse gerekçesini yazmaz (`today-steps.js` `fact`). Bugün ve Antrenman ekranı yazmayı sürdürür.
@@ -1730,6 +1736,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **Beta v589 · 25 Aralık 2026** — Doz işaretlenince Bugün'ün planı ve ilaç kutusu hemen yenilenir, ilaç günlerinde yüzde "%50" biçiminde. Canlıda değil.
 - **Beta v588 · 25 Aralık 2026** — Haftalık hareket hedefi Bugün ve Antrenman'da aynı sayı, ilaç ya da rapor değişince yenilenen "Klinik özet", kesilmeyen hedef kutuları, aynı düzende ilaç günleri. Canlıda değil.
 - **Beta v587 · 25 Aralık 2026** — Raporda ve ölçümde aynı fark, haftalık raporun hedefleri dar ekrana sığıyor. Canlıda değil.
 - **Beta v586 · 25 Aralık 2026** — Gün, Hafta, Ay ve Yıl raporları aynı düzende, ölçülmeyen değere "Normal" yazılmıyor. Canlıda değil.

@@ -315,16 +315,24 @@ module.exports = async page => {
       insert(data){logs.push(data);return this;},single(){return {data:logs[0]};}
     };}};
     await GarminMeds.initForUser(state.auth,db);
+    // v589 — Bugün'ün ilaç kutusu ve plan satırı işaretlenen dozu hemen görür.
+    const own = state.settings, goalCard = document.querySelector("#home-goal-card"), told = [];
+    const drawGoals = ()=>VitalArcOnboarding.renderGoalCard({goals:["fitness"],survey:{tracking:["meds"]}},own,state);
+    const tell = ()=>told.push((goalCard.querySelector('[data-ob-go="health:meds"] .va-goal-sub')?.textContent || "")+
+      (document.querySelector("#home-today-steps").textContent.includes("Bugünkü ilaçların tamam")?" + plan":""));
+    drawGoals(); tell();
     VitalArcHealthDetail.open("meds");
     if(!document.querySelector("#fh-detail progress") || !document.querySelector("#fh-detail").textContent.includes("½ tablet")) throw Error("Doz ve ilerleme");
     for(const total of [1,0]){
       document.querySelector('[data-fh^="dose:"]').click();
       await new Promise(r=>setTimeout(r,0));
       if(logs.length!==total) throw Error("Günlük alım ve geri alma");
+      tell();
     }
     document.querySelector("#fh-detail").close();
     await GarminMeds.markToday(med.id,"09:00");
     await GarminMeds.markToday(med.id,"09:00");
+    med.times=["09:00","13:00"]; await GarminMeds.refresh(); tell(); // iki dozdan biri alındı
     med.times=["11:00"];
     med.half_tablet_times=[];
     const history = GarminMeds.historyForDate(getIstanbulTodayIso());
@@ -340,6 +348,9 @@ module.exports = async page => {
     // v588 — Gün kutusunda gün adı üstte, sayısı altta. "Cum 25" kendiliğinden kırılıp öteki günlerden ayrı durmaz.
     const strip = [...document.querySelectorAll("#med-week-strip .med-day")];
     if(strip.length!==7 || strip.some(d=>{const [name,num]=[...d.querySelectorAll("span")].map(s=>s.getBoundingClientRect()); return !num || !name.height || num.top<name.bottom || !/^\S+ \d+/.test(d.textContent);})) throw Error("Gün kutusu "+strip[0]?.outerHTML);
+    // v589 — Yüzde Türkçe yazılır: "%50"
+    const shares = strip.map(d=>d.querySelector("b").textContent);
+    if(!shares.some(t=>/^%\d+$/.test(t)) || shares.some(t=>/\d%/.test(t))) throw Error("Gün kutusu yüzdesi "+shares);
     // v585 — Tahlil › Klinik özet: yenile düğmesi kare, kartın sağ kenarına yapışmaz.
     openHealthSection("labs");
     const lab = document.querySelector("#lab-ai-box"), wasHidden = lab.classList.contains("hidden");
@@ -347,7 +358,11 @@ module.exports = async page => {
     const card = lab.getBoundingClientRect(), redo = document.querySelector("#btn-lab-ai-refresh").getBoundingClientRect();
     lab.classList.toggle("hidden",wasHidden);
     if(!(redo.width>0) || redo.width!==redo.height || !(card.right-redo.right>=12)) throw Error("Klinik özet düğmesi "+redo.width+"×"+redo.height+", boşluk "+(card.right-redo.right));
-    GarminMeds.reset();
+    // Başka hesabın ayarları gelince eski kart yeniden çizilmez. Hiç doz yokken "tamam" yazılmaz.
+    state.settings = {...own}; goalCard.replaceChildren(); await GarminMeds.refresh(); tell();
+    state.settings = own; GarminMeds.reset(); drawGoals(); tell();
+    if(told.join("|")!=="Dozlarını işaretle|Dozların tamam + plan|Dozlarını işaretle|Dozlarını işaretle||Dozlarını işaretle") throw Error("İlaç kutusu "+told.join("|"));
+    renderDashboard();
   });
   // v588 — Birleşik klinik özet, ilaç listesi ya da raporlar değişince Tahlil açıldığında bir kez yenilenir.
   // Kayıtlı iz sunucunun kendi satırıyla kurulur: sunucu izi değiştirirse bu test de kırılır.

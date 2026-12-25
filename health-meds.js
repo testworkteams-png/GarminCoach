@@ -161,6 +161,9 @@
     try {
       window.VitalArcWidgets?.refresh?.();
       window.VitalArcUfuk?.hydration?.();
+      // v589 — Doz nereden işaretlenirse işaretlensin Bugün'ün planı ve ilaç kutusu aynı anda yenilenir.
+      window.VitalArcTodaySteps?.render?.();
+      window.VitalArcOnboarding?.redrawGoals?.();
     } catch (_) {}
     const listEl = document.getElementById("med-today-list");
     const badgeEl = document.getElementById("med-today-badge");
@@ -287,7 +290,7 @@
       const selCls = ds === selDate ? "selected" : "";
       const wd = TR_WEEKDAY_FMT.format(d);
       const numDay = d.getDate();
-      const valTxt = isFuture ? (p ? `${p} doz` : "–") : (pct === null ? "–" : `${pct}%`);
+      const valTxt = isFuture ? (p ? `${p} doz` : "–") : (pct === null ? "–" : `%${pct}`);
       return `<button type="button" class="med-day ${cls} ${selCls}" data-med-action="select-date" data-med-date="${esc(ds)}" title="${fmtDateTr(ds)}: ${t}/${p}"><span>${esc(wd)}</span> <span>${numDay}</span><b>${valTxt}</b></button>`;
     });
 
@@ -357,7 +360,6 @@
     renderToday();
     renderWeek();
     renderList();
-    window.VitalArcTodaySteps?.render?.(); // v263 — ilaçlar yüklenince/işaretlenince "Bugün için 3 adım" yenilenir
   }
 
   async function refresh() {
