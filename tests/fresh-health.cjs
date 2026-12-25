@@ -316,8 +316,8 @@ module.exports = async page => {
     };}};
     await GarminMeds.initForUser(state.auth,db);
     // v589 — Bugün'ün ilaç kutusu ve plan satırı işaretlenen dozu hemen görür.
-    const own = state.settings, goalCard = document.querySelector("#home-goal-card"), told = [];
-    const drawGoals = ()=>VitalArcOnboarding.renderGoalCard({goals:["fitness"],survey:{tracking:["meds"]}},own,state);
+    const goalCard = document.querySelector("#home-goal-card"), told = [];
+    const drawGoals = ()=>VitalArcOnboarding.renderGoalCard({goals:["fitness"],survey:{tracking:["meds"]}},state.settings,state);
     const tell = ()=>told.push((goalCard.querySelector('[data-ob-go="health:meds"] .va-goal-sub')?.textContent || "")+
       (document.querySelector("#home-today-steps").textContent.includes("Bugünkü ilaçların tamam")?" + plan":""));
     drawGoals(); tell();
@@ -330,8 +330,18 @@ module.exports = async page => {
       tell();
     }
     document.querySelector("#fh-detail").close();
+    const head = goalCard.firstElementChild;
     await GarminMeds.markToday(med.id,"09:00");
     await GarminMeds.markToday(med.id,"09:00");
+    tell();
+    if(goalCard.firstElementChild!==head) throw Error("Hedef kartı baştan çizildi, yazılan yorum silinir");
+    // v590 — Aynı gün öne gelince seçilen gün kalır. Ertesi gün dünün işaretleri bugünmüş gibi durmaz.
+    const Now = Date, title = ()=>document.querySelector("#med-selected-day-title").textContent, show = ()=>document.dispatchEvent(new Event("visibilitychange"));
+    const first = title(); selectMedDate(shiftIsoDate(getIstanbulTodayIso(),-1)); const past = title(); show(); const kept = title(); selectMedDate(getIstanbulTodayIso());
+    Date = class extends Now { constructor(...a){ super(...(a.length ? a : [Now.now()+864e5])); } static now(){ return Now.now()+864e5; } };
+    try { show(); tell(); } finally { Date = Now; }
+    const next = title(), ticks = document.querySelector("#med-today-badge").textContent; show(); tell();
+    if(past===first || kept!==past || next===first || !next.startsWith("Bugünün Planı") || ticks!=="0/1" || title()!==first) throw Error("Ertesi gün "+[first,past,kept,next,ticks,title()].join(" · "));
     med.times=["09:00","13:00"]; await GarminMeds.refresh(); tell(); // iki dozdan biri alındı
     med.times=["11:00"];
     med.half_tablet_times=[];
@@ -358,10 +368,10 @@ module.exports = async page => {
     const card = lab.getBoundingClientRect(), redo = document.querySelector("#btn-lab-ai-refresh").getBoundingClientRect();
     lab.classList.toggle("hidden",wasHidden);
     if(!(redo.width>0) || redo.width!==redo.height || !(card.right-redo.right>=12)) throw Error("Klinik özet düğmesi "+redo.width+"×"+redo.height+", boşluk "+(card.right-redo.right));
-    // Başka hesabın ayarları gelince eski kart yeniden çizilmez. Hiç doz yokken "tamam" yazılmaz.
-    state.settings = {...own}; goalCard.replaceChildren(); await GarminMeds.refresh(); tell();
-    state.settings = own; GarminMeds.reset(); drawGoals(); tell();
-    if(told.join("|")!=="Dozlarını işaretle|Dozların tamam + plan|Dozlarını işaretle|Dozlarını işaretle||Dozlarını işaretle") throw Error("İlaç kutusu "+told.join("|"));
+    // Silinen kart ilaçlar yenilenince geri gelmez (başka hesap). Hiç doz yokken "tamam" yazılmaz.
+    goalCard.replaceChildren(); await GarminMeds.refresh(); tell();
+    GarminMeds.reset(); drawGoals(); tell();
+    if(told.join("|")!=="Dozlarını işaretle|Dozların tamam + plan|Dozlarını işaretle|Dozların tamam + plan|Dozlarını işaretle|Dozların tamam + plan|Dozlarını işaretle||Dozlarını işaretle") throw Error("İlaç kutusu "+told.join("|"));
     renderDashboard();
   });
   // v588 — Birleşik klinik özet, ilaç listesi ya da raporlar değişince Tahlil açıldığında bir kez yenilenir.

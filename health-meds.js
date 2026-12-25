@@ -163,7 +163,7 @@
       window.VitalArcUfuk?.hydration?.();
       // v589 — Doz nereden işaretlenirse işaretlensin Bugün'ün planı ve ilaç kutusu aynı anda yenilenir.
       window.VitalArcTodaySteps?.render?.();
-      window.VitalArcOnboarding?.redrawGoals?.();
+      window.VitalArcOnboarding?.redrawMeds?.();
     } catch (_) {}
     const listEl = document.getElementById("med-today-list");
     const badgeEl = document.getElementById("med-today-badge");
@@ -174,6 +174,7 @@
     if (!listEl) return;
 
     const today = todayStr();
+    st.drawnDay = today;
     const selDate = st.selectedDate || today;
     st.selectedDate = selDate;
     const isToday = selDate === today;
@@ -361,6 +362,12 @@
     renderWeek();
     renderList();
   }
+  // v590 — Uygulama ertesi gün öne gelince dünün işaretleri bugünmüş gibi durmaz: liste, plan ve ilaç kutusu yeni güne geçer.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !st.loaded || st.drawnDay === todayStr()) return;
+    st.selectedDate = todayStr();
+    renderAll();
+  });
 
   async function refresh() {
     if (!st.sb || !st.auth?.userId) return;

@@ -419,10 +419,7 @@
       }
     }
     const tracking = Array.isArray(prof.survey?.tracking) ? prof.survey.tracking : [];
-    if (tracking.includes("meds")) {
-      const doses = window.GarminMeds?.todaySlots?.() || [];
-      tiles.push({ lbl: "İlaç & takviye", val: "Bugün", sub: doses.length && doses.every((d) => d.taken) ? "Dozların tamam" : "Dozlarını işaretle", go: "health:meds" });
-    }
+    if (tracking.includes("meds")) tiles.push({ lbl: "İlaç & takviye", val: "Bugün", sub: medsSub(), go: "health:meds" });
     if (tracking.includes("labs")) tiles.push({ lbl: "Kan tahlili", val: "Trendler", sub: "Yeni tahlil yükle", go: "health:labs" });
     return tiles.slice(0, 3);
   }
@@ -556,9 +553,14 @@
       </div>${feedbackHtml(prof, s)}`;
     el.classList.remove("hidden");
   }
-  // v589 — İlaçlar yüklenince ya da doz işaretlenince kart yenilenir. Ayarlar değiştiyse (çıkış, başka hesap) eski kart yeniden çizilmez.
-  function redrawGoals() {
-    if (fb.last?.[1] === state.settings) renderGoalCard(...fb.last);
+  // v589 — İlaçlar yüklenince ya da doz işaretlenince yalnız bu yazı değişir; kartta yazılmakta olan yorum silinmez.
+  function medsSub() {
+    const doses = window.GarminMeds?.todaySlots?.() || [];
+    return doses.length && doses.every((d) => d.taken) ? "Dozların tamam" : "Dozlarını işaretle";
+  }
+  function redrawMeds() {
+    const sub = document.querySelector('#home-goal-card [data-ob-go="health:meds"] .va-goal-sub');
+    if (sub) sub.textContent = medsSub();
   }
 
   // ---------- S1 (v203) — "Profilini tamamla" kartı ----------
@@ -856,5 +858,5 @@
     }
   }
 
-  window.VitalArcOnboarding = { attach, open, close, renderGoalCard, redrawGoals, renderProfileCard, profileCompletion };
+  window.VitalArcOnboarding = { attach, open, close, renderGoalCard, redrawMeds, renderProfileCard, profileCompletion };
 })();
