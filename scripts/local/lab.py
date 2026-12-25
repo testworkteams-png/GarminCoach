@@ -124,13 +124,13 @@ document.getElementById("demo-login").addEventListener("click", async event => {
     (folder/"deno.json").write_text(json.dumps({"imports":{"@supabase/supabase-js":"npm:@supabase/supabase-js@2.120.0"}}))
 
 
-def serve(test):
+def serve(mode):
     import tempfile
     import time
     env = keys()
     if not accounts.exists():
         sys.exit("Önce npm run local:setup çalıştırın.")
-    port = 4174 if test else 4173
+    port = {"app": 4173, "test": 4174, "bots": 4175}[mode]
     with tempfile.TemporaryDirectory() as tmp:
         prepare(Path(tmp), env)
         cmd = ["deno","run","--cached-only","--no-lock","--no-prompt","--node-modules-dir=none",
@@ -139,7 +139,7 @@ def serve(test):
         server = subprocess.Popen(cmd, cwd=tmp, env={**env, "HOME":str(home), "PATH":os.environ["PATH"],
                                                      "DENO_NO_UPDATE_CHECK":"1"})
         try:
-            if not test:
+            if mode == "app":
                 sys.exit(server.wait())
             for _ in range(100):
                 if server.poll() is not None:
@@ -153,7 +153,11 @@ def serve(test):
                     time.sleep(.1)
             else:
                 sys.exit("Yerel sunucu yanıt vermedi.")
-            subprocess.run(["node","tests/local.cjs"],check=True)
+            if mode == "bots":
+                subprocess.run(["node","scripts/bots/run.cjs"],check=True,
+                               env={**os.environ, **env, "BOT_SITE":f"http://127.0.0.1:{port}"})
+            else:
+                subprocess.run(["node","tests/local.cjs"],check=True)
         finally:
             if server.poll() is None:
                 server.terminate()
@@ -166,5 +170,5 @@ if __name__ == "__main__":
     elif sys.argv[1] == "accounts":
         for email, password in json.loads(accounts.read_text()).items():
             print(email, password)
-    elif sys.argv[1] in ("app", "test"):
-        serve(sys.argv[1] == "test")
+    elif sys.argv[1] in ("app", "test", "bots"):
+        serve(sys.argv[1])

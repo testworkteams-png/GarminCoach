@@ -22,6 +22,7 @@
     "test:release": "npm run test:all && deno test --node-modules-dir=none --no-lock --cached-only tests/garmin-fit.ts && npm run local:setup && npm run test:local",
     "local:stop": "sh scripts/local_supabase.sh stop",
     "test:visual": "node tests/local.cjs --visual",
+    "bots": "python3 -B scripts/local/lab.py bots && node scripts/bots/report.cjs",
     "test:local": "sh scripts/local_supabase.sh test",
     "cap:init": "npx cap add android",
     "cap:sync": "npx cap sync android",
