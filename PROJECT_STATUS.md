@@ -10,6 +10,11 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **v583 · Garmin nabız ikazında en sakin aralık (25 Aralık, yalnız `nabiz-sakin-aralik` dalında, yayımlanmadı)** — `sw.js` → `vitalarc-shell-v583`, `app-updater.js` → `v583`. SQL, Edge ve APK değişmedi. Aynı gün ana klasörde başka bir iş de v583 kullanıyor: ikinci birleşen bir sonraki numarayı alır.
+  - **Neden:** Garmin dinlenik nabzı günlük tek sayı olarak gönderir, ölçüm saati yoktur.
+  - **Kural:** `fresh-health.js` `calmSpan`. `hr_2min` eğrisinde ortalamanın en düşük olduğu yarım saat bulunur (15 dilimin en az 12'si ölçülmüş olmalı, eşitlikte erken olan). İkaz kartında "En sakin aralık · hesaplanan" satırı ve "Neden?" altında açıklaması çıkar.
+  - **Kapsam:** yalnız Garmin hesabı ve son günün dinlenik nabız ikazı. 2 dakikalık eğri yoksa satır çıkmaz. Samsung, Fitbit, "Önceki ikazlar" ve telefon bildirimi değişmedi.
+  - **Doğrulama:** `tests/fresh-health.cjs`. Dört bozma denemesi yakalandı. İki temada, 320 ve 412 genişlikte bakıldı. Gerçek telefonda denenmedi.
 - **Beta v582 · "Veri bekleniyor" yerine gerçek neden (25 Aralık, betada; canlı v580)** — `sw.js` → `vitalarc-shell-v582`, `app-updater.js` → `v582`. SQL, Edge ve APK değişmedi. v581 ile birlikte yayımlanır.
   - **Tansiyon ve kilo:** Sağlık kutucuklarında "Ölçüm ekle", Bugün tansiyon kutucuğunda "Ölçüm ekle ›" yazar. Kayıtlar henüz yüklenmediyse "Veri bekleniyor", okunamadıysa "Okunamadı" kalır.
   - **Hiç gelmeyen veri:** Sağlık'taki HRV ve solunum satırı ile cilt sıcaklığı ekranı `VitalArcHcDiag.emptyText` kullanır. Sıra: "İzin kapalı", "Bu saat göndermiyor", "Veri bekleniyor". Son iki haftada verisi olan ölçüm ve Fitbit'in yazdığı bilinen HRV, solunum, cilt ısısı için "göndermiyor" denmez.
@@ -1646,6 +1651,7 @@ Aşağıdaki erişim, yayın ve bekleyen iş bilgileri kendi sürümüne aittir.
 
 ## 5. Son Tamamlanan Sürümler
 
+- **v583 · 25 Aralık 2026** — Garmin dinlenik nabız ikazında nabzın en sakin yarım saati, hesaplanan değer olarak. Yayımlanmadı.
 - **Beta v582 · 25 Aralık 2026** — Değeri olmayan ölçümde "Veri bekleniyor" yerine "Ölçüm ekle", "Bu saat göndermiyor" ya da "İzin kapalı". Canlıda değil.
 - **Beta v581 · 25 Aralık 2026** — Fitbit'te izin kapalıyken doğru neden, ölçülmeyen SpO₂ için "Normal" yazılmaması, kaynakta paket adı yerine marka adı. Canlıda değil.
 - **25 Aralık 2026 · Yerel test botları** — `npm run bots`: yedi cihaz profili, üyelikler ve elle giriş yerelde sınanır, cihaz ve veri raporu üretilir. Uygulama sürümü değişmedi.

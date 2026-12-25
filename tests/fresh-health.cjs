@@ -202,6 +202,28 @@ module.exports = async page => {
       renderDashboard();
       const list=q("#alerts-drawer-list");
       check(q("#alerts-count-badge").textContent==="1" && list.querySelectorAll("[data-ack]").length===1 && list.textContent.includes("Toparlanma eksik") && list.textContent.includes("sınırda") && !list.textContent.includes("Kalp Dengesi") && q("#alerts-drawer-title").textContent==="İkazlar","Toparlanma tek sorun");
+      // Garmin nabız ikazında en sakin yarım saat: 04:10–04:40. Boşluklu ya da seyrek veride yazılmaz.
+      const base=state.biometrics[0], brand=state.settings.device_brand;
+      const calm=(extra,flags=[{metric:"RHR",severity:"WARN",value:53,threshold:51}])=>{
+        state.biometrics[0]={...base,red_flags:flags,raw_payload:{telemetry_extra:extra}};
+        renderDashboard();
+        return list.querySelector(".fa-card").textContent;
+      };
+      const curve=Array.from({length:300},(_,i)=>i>=125 && i<140 ? 48 : 60);
+      state.settings.device_brand="garmin";
+      check(!isHcAccount(),"Garmin hesabı");
+      let text=calm({hr_2min:curve});
+      check(text.includes("En sakin aralık04:10–04:40 hesaplanan") && text.includes("saatini göndermez"),"En sakin aralık");
+      check(calm({hr_2min:curve.map((v,i)=>i===130 ? null : v)}).includes("04:10–04:40"),"Tek boşluk aralığı bozmaz");
+      check(calm({hr_2min:curve.map((v,i)=>i>=20 && i<35 ? (i<24 ? 40 : null) : v)}).includes("04:10–04:40"),"Az ölçümlü yarım saat seçilmez");
+      check(calm({hr_2min:Array.from({length:720},(_,i)=>i>=705 ? 48 : 60)}).includes("23:30–24:00"),"Gün sonu");
+      for (const extra of [{},{hr_2min:curve.slice(0,14)},{intraday_hr:[{time:"04:10",hr:48}]}])
+        check(!calm(extra).includes("En sakin"),"Eğri yoksa aralık yok");
+      check(!calm({hr_2min:curve},[{metric:"HRV",severity:"WARN",value:43,threshold:48}]).includes("En sakin"),"Yalnız nabız ikazında");
+      state.settings.device_brand="samsung";
+      check(isHcAccount() && !calm({hr_2min:curve}).includes("En sakin"),"Samsung kartı değişmez");
+      state.settings.device_brand=brand;
+      state.biometrics[0]=base;
       state.biometrics[0].red_flags=[];
       renderDashboard();
       renderSettings(true);
