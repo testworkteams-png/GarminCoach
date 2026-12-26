@@ -40,6 +40,9 @@ def setup():
     if sql("select to_regclass('public.athlete_settings') is not null") == "t":
         if not accounts.exists() or sql("select count(*) from public.athlete_settings") != "3":
             sys.exit("Yerel tablolar mevcut. Otomatik silme veya üzerine yazma yapılmadı.")
+        if sql("select to_regclass('public.signup_attempts') is null") == "t":
+            sql("begin;\n" + Path("supabase/migrations/20261226000007_signup_limits.sql").read_text() + "\ncommit;")
+            sql("notify pgrst, 'reload schema'")
         sql(daily)
         print("Yerel şema kurulu. Eksik demo günleri tamamlandı.")
         return
@@ -154,6 +157,7 @@ def serve(test):
             else:
                 sys.exit("Yerel sunucu yanıt vermedi.")
             subprocess.run(["node","tests/local.cjs"],check=True)
+            subprocess.run(["node","tests/signup-compat.cjs"],check=True,env={**os.environ, **env})
         finally:
             if server.poll() is None:
                 server.terminate()

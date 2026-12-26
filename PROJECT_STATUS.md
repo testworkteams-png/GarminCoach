@@ -10,6 +10,13 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel · Davetsiz kaydın sunucusu (26 Aralık, `edge/davetsiz-kayit` dalı, gönderilmedi, dağıtılmadı)** — `main` `56849a5` üzerine yalnız kayıt parçaları taşındı. Web dosyası değişmez, sürüm v580 kalır. `pulvenia/altyapi` dalındaki yapay zekâ, Garmin ve ilaç sunucu değişiklikleri bu dalda yok.
+  - **İki kayıt yan yana:** istekte yaş beyanı ve e-posta kodu yoksa (VitalArc web, eski APK) kayıt eskisi gibi yalnız davet koduyla açılır. Pulvenia yaş beyanı ve e-postaya gelen kodla açar, davet isteğe bağlıdır. Google ile kayıtta da aynı ayrım geçerli. Yeni yoldan açılan hesapta yapay zekâ izni kapalı başlar.
+  - **Sınırlar:** e-posta başına saatte 5 kod, ağ başına saatte 20 kod ve günde 10 hesap, 15 dakikada 8 kod denemesi. Eski yol sayaçlara bağlı değildir, SQL uygulanmadan da çalışır.
+  - **"Diğer" saat** Health Connect'e bağlanır. Canlıda bu seçimde üye yok.
+  - **Sınandı:** `tests/signup-compat.cjs` eski kayıt formunu ve yeni kaydı aynı motorda gerçek yerel Auth ile çalıştırır, üç bozma denemesini yakaladı. Pulvenia v613'ün kendi kayıt testi de bu motorla geçti. Gerçek e-posta gönderimi ve canlı denenmedi.
+  - **Yayın sırası (her adım ayrı açık onay):** 1) Supabase Auth'ta özel SMTP ve iki şablon (`supabase/templates/verification-code.html`) 2) SQL `20261226000007_signup_limits.sql` (`20261226000005` canlıda var) 3) bu dal `main`'e 4) yalnız `garmin-coach-engine` Edge dağıtımı.
+  - **Açık:** Pulvenia'nın yapay zekâ sunucu kuralları (Health Connect verisinin ayrılması, açık izin şartı) canlıda yok. Dışarıdan testçi alınmadan önce ayrı pakette hazırlanmalı.
 - **Beta v580 (25 Aralık, `staging` `d6270e4`; canlı v575) · Antrenmanlar ve Günlük hareket ayrıldı** — web ve `garmin-coach-engine` birlikte (motor v154 canlıda). SQL ve APK gerekmez.
   - **Neden:** saatin kendi algıladığı yürüyüşler antrenman listesini dolduruyor, haftalık seans sayısını ve yükü şişiriyordu. v204'teki "Otomatik algılandı" etiketi yeni ekranda kaybolmuştu.
   - **Kural:** `app.js` `isDailyMovement(a)`. Kullanıcının düzeltmesi (`session_comparison.user_kind`: `workout` | `movement`) her zaman geçerlidir. Yoksa yalnız otomatik sayılan yürüyüş günlük harekettir. Ham `auto_detected` tek başına kullanılmaz: Fitbit bütün seansları (kuvvet dahil) otomatik yazıyor, Samsung yöntemi hiç yazmıyor, Garmin'den bilgi gelmiyor.

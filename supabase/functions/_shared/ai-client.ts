@@ -28,6 +28,11 @@ export function aiAllowedForTier(tier: unknown): boolean {
   return tier === "plus" || tier === "pro";
 }
 
+export function ageConflicts(profile: any, today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10)): boolean {
+  const year = Number(today.slice(0, 4)) - 18;
+  return profile.birth_date ? profile.birth_date > year + today.slice(4) : Number(profile.birth_year) > year;
+}
+
 // İzin zorunlu bağımsız değişkendir: her çağrı noktası ai_consent alanını okuyup vermek zorunda.
 export function withPlanTier(
   config: UserAiConfig,

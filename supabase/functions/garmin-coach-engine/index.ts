@@ -12,6 +12,7 @@ import {
   type AiProvider,
   type UserAiConfig,
   withPlanTier,
+  ageConflicts,
   AI_CONSENT_REQUIRED_MESSAGE,
   aiAllowedForTier,
   isAiOff,
@@ -61,7 +62,8 @@ const knownCity = (settings: any): string | null =>
 const DEFAULT_GARMIN_BASE = "https://personal.connectapi.garmin.com";
 const OWNER_EMAIL = "ali@garmincoach.local";
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
-const PUBLIC_REGISTRATION_ENABLED = false;
+const PUBLIC_REGISTRATION_ENABLED = true;
+const SIGNUP_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const DEVICE_CAPABILITY_PRESET_VERSION = 2;
 
@@ -107,7 +109,7 @@ function inferDeviceCapabilities(brand: string, modelName?: string | null, custo
   const m = String(modelName || "").toLowerCase();
   let base = DEVICE_CAPABILITY_PRESETS.garmin_lifestyle;
   if (b === "samsung") base = DEVICE_CAPABILITY_PRESETS.samsung;
-  else if (b === "fitbit") base = DEVICE_CAPABILITY_PRESETS.fitbit;
+  else if (b === "fitbit" || b === "other") base = DEVICE_CAPABILITY_PRESETS.fitbit;
   else if (/fenix|epix|forerunner\s*(955|965|970)|marq|enduro|tactix|descent/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_pro;
   else if (/forerunner\s*(255|265|570)/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_forerunner_mid;
   else if (/lily/i.test(m)) base = DEVICE_CAPABILITY_PRESETS.garmin_lily;
@@ -3003,6 +3005,26 @@ function getAuthAnonClient() {
   });
 }
 
+// Kodsuz kayıt sınırı. Sayaç okunamazsa kayıt açılmaz. IP yalnız gizli değerle alınmış özet olarak tutulur.
+async function signupAllowed(supabase: any, kind: string, value: string, limit: number, minutes: number) {
+  const key = await sha256Hex(`pulvenia-signup:${kind}:${value}:${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`);
+  const { data, error } = await supabase.rpc("signup_attempt", { p_key: key, p_limit: limit, p_minutes: minutes });
+  if (error) throw new Error(`Kayıt sınırı okunamadı: ${error.message}`);
+  return data === true;
+}
+
+// x-forwarded-for istemci tarafından doldurulabilir, bu başlığı Cloudflare yazar.
+function signupIp(req: Request) {
+  const ip = String(req.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
+  if (!ip.includes(":")) return ip;
+  // IPv6'da bir ev ya da telefon /64 ağın tamamını kullanır.
+  const [head, tail] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const full = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return full.slice(0, 4).join(":");
+}
+
 async function ensureUserSettingsAndIntegration(supabase: any, user: any) {
   const { data: settings } = await supabase
     .from("athlete_settings")
@@ -5844,19 +5866,48 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // registerUser: e-posta + şifreyle yeni hesap. completeOAuthSignup (v106): Google ile açılmış oturuma davet koduyla
-    // profil açar (aynı alanlar, hesap ve oturum zaten var; şifre yok).
+    // registerUser: e-postaya gelen kod (requestSignupCode) ve şifreyle yeni hesap. completeOAuthSignup (v106): Google ile açılmış oturuma davet koduyla
+    // profil açar (aynı alanlar, hesap ve oturum zaten var; şifre yok). Davet kodu isteğe bağlıdır ve paketi belirler.
+    if (action === "requestSignupCode") {
+      if (!PUBLIC_REGISTRATION_ENABLED) return reply({ ok: false, error: "Yeni kayıt şu an kapalı." }, 403);
+      if (body.adult_confirmed !== true) return reply({ ok: false, error: "Pulvenia 18 yaş ve üzeri içindir." }, 403);
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!SIGNUP_EMAIL_RE.test(email) || email.length > 200) {
+        return reply({ ok: false, error: "Geçerli bir e-posta adresi gir." }, 400);
+      }
+      const ip = signupIp(req);
+      if ((ip && !(await signupAllowed(supabase, "code-ip", ip, 20, 60))) || !(await signupAllowed(supabase, "code-email", email, 5, 60))) {
+        return reply({ ok: false, error: "Çok fazla kod istendi. Bir saat sonra tekrar dene." }, 429);
+      }
+      // Kayıtlı adrese de kod gider. Adresin kayıtlı olduğu yalnız kodu giren kişiye söylenir.
+      const { error } = await getAuthAnonClient().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) {
+        console.error("requestSignupCode:", error.code || error.message);
+        if (error.code === "over_email_send_rate_limit") {
+          return reply({ ok: false, error: "Yeni kod için bir dakika bekle." }, 429);
+        }
+        return reply({ ok: false, error: "Kod gönderilemedi. Biraz sonra tekrar dene." }, 502);
+      }
+      return reply({ ok: true });
+    }
+
     if (action === "registerUser" || action === "completeOAuthSignup") {
       const isOAuth = action === "completeOAuthSignup";
+      // VitalArc web ve eski APK yaş beyanı göndermez. O kayıt eskisi gibi yalnız davet koduyla açılır.
+      const legacySignup = !("adult_confirmed" in body) && !("email_code" in body);
+      if (!legacySignup && (body.adult_confirmed !== true || ageConflicts(body))) {
+        return reply({ ok: false, error: "Pulvenia 18 yaş ve üzeri içindir." }, 403);
+      }
       if (isOAuth) {
         if (!authUser) return reply({ ok: false, error: "Oturum gerekli." }, 401);
         const { data: existing } = await supabase.from("athlete_settings").select("user_id").eq("user_id", authUser.id).maybeSingle();
         if (existing) return reply({ ok: true, already: true });
+        if (!legacySignup && !authUser.email_confirmed_at) return reply({ ok: false, error: "E-posta adresin doğrulanmamış." }, 403);
       }
       const inviteCode = String(body.invite_code || "").trim().toUpperCase();
       let claimedInvite: any = null;
 
-      if (!PUBLIC_REGISTRATION_ENABLED) {
+      if (legacySignup || !PUBLIC_REGISTRATION_ENABLED || inviteCode) {
         if (!inviteCode) {
           return reply({ ok: false, error: "Kayıt olmak için geçerli bir davet kodu gereklidir." }, 403);
         }
@@ -5941,7 +5992,7 @@ Deno.serve(async (req: Request) => {
       const periodLenRaw = body.period_length_days != null && body.period_length_days !== "" ? Number(body.period_length_days) : 5;
       const periodLen = Number.isFinite(periodLenRaw) ? Math.min(12, Math.max(2, Math.round(periodLenRaw))) : 5;
 
-      if (!email.includes("@") || email.length < 5) {
+      if (!SIGNUP_EMAIL_RE.test(email)) {
         await releaseInviteClaim();
         return reply({ ok: false, error: "Geçerli bir e-posta adresi girin." }, 400);
       }
@@ -5953,7 +6004,7 @@ Deno.serve(async (req: Request) => {
       let newUserId: string;
       if (isOAuth) {
         newUserId = authUser!.id;
-      } else {
+      } else if (legacySignup) {
         const { data: created, error: createErr } = await supabase.auth.admin.createUser({
           email,
           password,
@@ -5968,6 +6019,45 @@ Deno.serve(async (req: Request) => {
           return reply({ ok: false, error: msg }, 400);
         }
         newUserId = created.user.id;
+      } else {
+        if (!(await signupAllowed(supabase, "verify", email, 8, 15))) {
+          await releaseInviteClaim();
+          return reply({ ok: false, error: "Çok fazla deneme. 15 dakika sonra tekrar dene." }, 429);
+        }
+        const codeClient = getAuthAnonClient();
+        const { data: verified } = await codeClient.auth.verifyOtp({
+          email,
+          token: String(body.email_code || "").trim(),
+          type: "email",
+        });
+        if (!verified?.user) {
+          await releaseInviteClaim();
+          return reply({ ok: false, error: "Kod hatalı ya da süresi dolmuş." }, 400);
+        }
+        await codeClient.auth.signOut({ scope: "local" }).catch(() => {});
+        newUserId = verified.user.id;
+        const { data: existing, error: existingErr } = await supabase.from("athlete_settings").select("user_id").eq("user_id", newUserId).maybeSingle();
+        if (existing || existingErr) {
+          await releaseInviteClaim();
+          return existing
+            ? reply({ ok: false, code: "ALREADY_REGISTERED", error: "Bu e-posta zaten kayıtlı. Giriş ekranından gir." }, 409)
+            : reply({ ok: false, error: "Hesap oluşturulamadı. Yeni kod isteyip tekrar dene." }, 500);
+        }
+      }
+      const signupAddr = signupIp(req);
+      if (!legacySignup && signupAddr && !(await signupAllowed(supabase, "account-ip", signupAddr, 10, 1440))) {
+        await releaseInviteClaim();
+        return reply({ ok: false, error: "Bu ağdan bugün çok fazla hesap açıldı. Yarın tekrar dene." }, 429);
+      }
+      if (!isOAuth && !legacySignup) {
+        const { error: passErr } = await supabase.auth.admin.updateUserById(newUserId, {
+          password,
+          user_metadata: { display_name: displayName },
+        });
+        if (passErr) {
+          await releaseInviteClaim();
+          return reply({ ok: false, error: "Şifren kaydedilemedi. Daha güçlü bir şifre seçip yeni kod iste." }, 400);
+        }
       }
       const initWeatherCache = deviceModel
         ? { garmin_device: { name: deviceModel, brand: deviceBrand, source: "user_settings" } }
@@ -6007,15 +6097,17 @@ Deno.serve(async (req: Request) => {
         role: "user",
         is_active: true,
         plan_tier: assignedTier,
+        // Yeni hesap izni uygulamada verene kadar yapay zekâ kapalıdır.
+        ...(legacySignup ? {} : { adult_confirmed: true, ai_consent: false }),
         ...(initWeatherCache ? { weather_cache: initWeatherCache } : {}),
       });
-      if (settingsInsErr && isOAuth) {
+      if (settingsInsErr && (isOAuth || !legacySignup)) {
         await releaseInviteClaim();
         return reply({ ok: false, error: `Profil oluşturulamadı: ${settingsInsErr.message}` }, 500);
       }
 
       const allowSysGemini = claimedInvite ? claimedInvite.allow_system_gemini !== false : true;
-      const providerVal = deviceBrand === "samsung" || deviceBrand === "fitbit" ? "health_connect" : "garmin";
+      const providerVal = deviceBrand === "garmin" ? "garmin" : "health_connect";
       await supabase.from("user_integrations").insert({
         user_id: newUserId,
         use_owner_default: false,
@@ -7370,9 +7462,7 @@ Deno.serve(async (req: Request) => {
 
         const adminIntPatch: Record<string, any> = {};
         if (settingsPatch.device_brand) {
-          adminIntPatch.provider = settingsPatch.device_brand === "samsung" || settingsPatch.device_brand === "fitbit"
-            ? "health_connect"
-            : "garmin";
+          adminIntPatch.provider = settingsPatch.device_brand === "garmin" ? "garmin" : "health_connect";
         }
         if (typeof body.allow_system_gemini === "boolean") {
           adminIntPatch.allow_system_gemini = body.allow_system_gemini;
@@ -7975,7 +8065,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: false, error: "Ayarlar güncellenemedi. Girilen değerleri kontrol edin." }, 400);
       }
       if ("device_brand" in patch && ["garmin", "samsung", "fitbit", "other"].includes(String(patch.device_brand))) {
-        const mappedProv = patch.device_brand === "samsung" || patch.device_brand === "fitbit" ? "health_connect" : "garmin";
+        const mappedProv = patch.device_brand === "garmin" ? "garmin" : "health_connect";
         await supabase
           .from("user_integrations")
           .upsert({ user_id: userId, provider: mappedProv, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
