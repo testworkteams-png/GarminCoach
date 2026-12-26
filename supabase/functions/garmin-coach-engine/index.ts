@@ -905,9 +905,9 @@ function resolveEffectiveTier(settings: any, userId?: string): "free" | "plus" |
   return best >= 2 ? "pro" : best === 1 ? "plus" : "free";
 }
 
-// v166 — 7 günlük Pro deneme. E-posta özeti başına tek deneme (trial_claims); hesap silinip aynı e-postayla
+// Pro deneme: test süresince 30 gün (normali 7). E-posta özeti başına tek deneme (trial_claims); hesap silinip aynı e-postayla
 // yeniden açılsa da tekrar verilmez. Deneme defteri (plan_entitlements, source = trial) geçmiş içindir.
-const TRIAL_DAYS = 7;
+const TRIAL_DAYS = 30;
 
 async function grantProTrial(
   supabase: any,
@@ -6182,7 +6182,7 @@ Deno.serve(async (req: Request) => {
         } catch (_) {}
       }
 
-      // v166 — Yeni üyeye 7 günlük Pro deneme (davetle zaten Pro atanmadıysa).
+      // v166 — Yeni üyeye Pro deneme (davetle zaten Pro atanmadıysa).
       let trialInfo: { ok: boolean; trial_ends_at?: string; code?: string } = { ok: false };
       if (assignedTier !== "pro") {
         try {
@@ -6854,7 +6854,7 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true, loc: { active_city: loc?.active_city || null, location_source: loc?.location_source || null } });
     }
 
-    // v166 — Mevcut (deneme kullanmamış, Pro olmayan) üye için 7 günlük Pro deneme.
+    // v166 — Mevcut (deneme kullanmamış, Pro olmayan) üye için Pro deneme.
     if (action === "startTrial") {
       if (!authUser) return reply({ ok: false, error: "Bu işlem için oturum açmanız gerekiyor." }, 401);
       if (settings?.trial_started_at) {

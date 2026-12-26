@@ -123,6 +123,7 @@ async function cleanup() {
     assert.equal((await engine({ action: "requestSignupCode", email, adult_confirmed: true })).status, 200);
     const joined = await engine({ action: "registerUser", ...old, device_brand: "other", email, adult_confirmed: true, email_code: await codeFor(email) });
     assert.equal(joined.status, 200);
+    assert.equal(Math.round((Date.parse(joined.trial_ends_at) - Date.now()) / 86400000), 30, "Pro deneme 30 gün değil");
     assert.deepEqual(await profile(joined.session.user.id), { adult_confirmed: true, ai_consent: false, device_brand: "other", plan_tier: "free" });
     assert.equal(await provider(joined.session.user.id), "health_connect");
 

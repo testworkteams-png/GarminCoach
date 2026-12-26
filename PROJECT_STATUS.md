@@ -10,6 +10,7 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel · 30 günlük Pro deneme (26 Aralık, `edge/deneme-30-gun` dalı, gönderilmedi, dağıtılmadı)** — Mağaza testi süresince yeni üyenin ücretsiz Pro süresi 7 yerine 30 gün (`garmin-coach-engine` → `TRIAL_DAYS`). Var olan üyelerin süresi değişmez. VitalArc web metni hâlâ 7 gün yazar. Test bitince 7'ye döner.
 - **Canlı · Yapay zekâ koruması (26 Aralık)** — Web dosyası değişmez, sürüm v580 kalır.
   - **Kimi kapsar:** Pulvenia'da 18 yaş beyanı vermiş hesap (`adult_confirmed`). Yapay zekâ yalnız açık izinle çalışır. Silme bekleyen ya da doğum bilgisi 18 yaşla çelişen hesapta kapalıdır.
   - **Health Connect:** SQL `20261226000006` her yeni hesaba "Health Connect'siz" işareti koyar, ilk aktarımdan önce işaret kalıcı silinir. İşareti olmayan kapsamdaki hesapta günlük koç, haftalık, aylık ve yaş raporu, antrenman, vücut ve EKG yorumu ile günlük özet uygulamanın kendi kurallarıyla yazılır. Sohbette yalnız o an yazılan soru gider. Seçilen belgeler, tahlil yorumu ve geri bildirim izinle çalışır. İşaret silinemezse aktarım 503 döner.
