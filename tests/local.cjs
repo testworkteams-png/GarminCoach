@@ -190,8 +190,9 @@ async function run() {
         console.log("Yapay zekâ izni sunucuda geçti.");
         // Pulvenia kendini bildirir; aynı hesapta VitalArc açılınca son Pulvenia tarihi korunur. Bilinmeyen ad kaydedilmez.
         const seen = async app => (await (await page.request.post(engine,{headers,data:{action:"reportClientInfo",web:"v1",platform:"browser",device:{},app}})).json()).client_info;
-        const fresh = await seen("baska");
-        assert.deepEqual([fresh.app,fresh.pulvenia_at],[undefined,undefined]);
+        // Önceki denemenin işareti hesapta kalmış olabilir: bilinmeyen ad onu yenilemez.
+        const [other,again] = [await seen("baska"),await seen("baska")];
+        assert.deepEqual([other.app,again.app,again.pulvenia_at],[undefined,undefined,other.pulvenia_at]);
         const first = await seen("pulvenia"), later = await seen();
         assert.ok(first.app==="pulvenia" && Date.parse(first.pulvenia_at)>0);
         assert.deepEqual([later.app,later.pulvenia_at],[undefined,first.pulvenia_at]);
