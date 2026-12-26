@@ -18,7 +18,7 @@ import {
   hasAiConsent,
   isAiOff,
 } from "../_shared/ai-client.ts";
-import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, type GoalFeature } from "../_shared/goal-templates.ts";
+import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, isPulvenia, pulveniaRule, shownFlags, type GoalFeature } from "../_shared/goal-templates.ts";
 import { buildFeedbackPrompt, cleanFeedbackText, isCoachReport, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
 import {
   CAPPED_TYPES,
@@ -221,7 +221,7 @@ function buildAthletePromptContext(settings: any, cycleCtx?: any, feature?: Goal
   const focusDesc = focusMap[String(settings?.focus_mode || "sport")] || focusMap.sport;
   const parts = [
     `Kullanıcı Odağı: ${focusDesc}`,
-    cycleCtx?.prompt_note || null,
+    isPulvenia(settings) ? pulveniaRule(settings) : cycleCtx?.prompt_note || null,
     buildSurveyPromptNote(settings, feature) || null,
   ].filter(Boolean);
   return parts.join(" | ");
@@ -5087,6 +5087,7 @@ async function runDailyAnalysisForUser(
   const readiness = calculateReadinessScore(bio.body_battery_max ?? null, bio.sleep_score ?? null, bio.hrv_nightly_avg ?? null, bio.rhr ?? null, activeSettings);
   const readinessStatus = getReadinessStatus(readiness);
   const redFlags = detectRedFlags(bio, activeSettings, cycleCtx);
+  const alerts = shownFlags(redFlags, activeSettings);
 
   const wakeStatus = evaluateWakeSleepCompletion(bio);
   const alreadyReportedToday =
@@ -5148,7 +5149,7 @@ Derin Bağlam: ${JSON.stringify(deepContext)}.
 ${MUSCLE_PROMPT_RULE}
 Son antrenmanlar: ${JSON.stringify(recentWorkoutsForPlan(ctxActs || [], ist.dateStr))}. Haftalık aktif hedef: ${Number(activeSettings?.goals?.active_week_min) || 150} dk.
 ${eveningWeather ? `Akşam hava penceresi: ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.` : "Konum ve hava bilinmiyor: şehir, sıcaklık, hava kalitesi ya da kıyafet yazma."}
-Uyarılar: ${JSON.stringify(redFlags)}.
+Uyarılar: ${JSON.stringify(alerts)}.
 Kurallar (v388 — sabah raporu tek bakışta okunmalı): headline en fazla 60 karakter ve bugünün kararını söylesin. morning_coach_note en fazla 2 cümle, nedenini anlatsın. strength_prescription ve evening_walk_plan en fazla 2'şer cümle; kişinin son antrenmanlarına dayan, veride olmayan ağırlık, saat veya program uydurma. actions: bugün yapılacak en fazla 3 madde, her biri en fazla 70 karakter, emir kipinde. Aynı kökten gelen uyarıları (nabız, HRV, solunum, uyku stresi) tek sorun olarak ele al, tek tek sayma.
 plan: bugünün tek ana hedefi. kind şunlardan biri: rest, easy (hafif antrenman), walk, run, bike, swim, strength, yoga, row. Kişinin sevdiği ve son haftalarda yaptığı türlerden seç; dün yapılan ağır antrenmanı bugün tekrarlama. Hazırlık 55'in altındaysa ya da ciddi uyarı varsa rest; 55–69 arasında easy, walk ya da yoga ve en fazla 20 dakika. minutes: 10–60, 5'in katı, son antrenmanlarının alışılmış süresine yakın ve rahat ulaşılabilir; rest için 0. why: neden bugün bunun seçildiğini kişinin verisine dayanarak söyleyen tek cümle, en fazla 90 karakter, dakika yazma, suçlama ya da baskı yok. Diğer alanlar planla çelişmesin.
 JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why": "..."}, "headline": "...", "morning_coach_note": "...", "strength_prescription": "...", "evening_walk_plan": "...", "actions": ["...", "..."]}`;
@@ -5185,7 +5186,7 @@ JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why
     }
     aiDailyBrief = aiResult?.headline
       ? { ...aiResult, source: aiResult.model_used || "models/gemini-3.6-flash" }
-      : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, redFlags, ist, activeSettings);
+      : yerelGunlukYorumOlustur({ ...bio, readiness_score: readiness }, eveningWeather, alerts, ist, activeSettings);
     aiDailyBrief = { ...aiDailyBrief, readiness, ...(briefRefreshDue || prevBrief?.refreshed ? { refreshed: true } : {}) };
     if (aiRetryable && aiDailyBrief?.source === "LOCAL_DETERMINISTIC") {
       aiDailyBrief = {
@@ -5208,7 +5209,7 @@ JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why
 
   let redAlertTriggered = false;
   const outsideSleepHours = (ist.hour > 8 || (ist.hour === 8 && ist.minute >= 30)) && ist.hour < 23;
-  if (redFlags.length > 0 && outsideSleepHours && settings?.last_red_alert_date !== ist.dateStr) {
+  if (alerts.length > 0 && outsideSleepHours && settings?.last_red_alert_date !== ist.dateStr) {
     const { data: claimedAlert } = await supabase
       .from("athlete_settings")
       .update({ last_red_alert_date: ist.dateStr, updated_at: new Date().toISOString() })
@@ -5221,15 +5222,15 @@ JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why
       redAlertTriggered = true;
       await sendUserNotification(supabase, userId, {
         type: "HEALTH_ALERT",
-        title: `⚠️ ${firstName ? `${firstName}, ` : ""}${alertIssueSummary(redFlags)}`,
-        body: `${redFlags.map((f: any) => f.message).join(" · ")}. Bugün hafif tempoda kalman önerilir.`,
+        title: `⚠️ ${firstName ? `${firstName}, ` : ""}${alertIssueSummary(alerts)}`,
+        body: `${alerts.map((f: any) => f.message).join(" · ")}. Bugün hafif tempoda kalman önerilir.`,
         report_date: ist.dateStr,
         // v1.0.73 — Kritik bayrak varsa telefonda "Kritik sağlık uyarıları" kanalı (belirgin ses).
-        payload: { tab: "dashboard", kind: "red_flags", ...(redFlags.some((f: any) => f?.severity === "CRITICAL") ? { critical: true } : {}) },
+        payload: { tab: "dashboard", kind: "red_flags", ...(alerts.some((f: any) => f?.severity === "CRITICAL") ? { critical: true } : {}) },
         push: {
           // v388 — Başlıkta ölçü sayısı değil sorun: "Toparlanma eksik (4 ölçüm)".
-          title: `⚠️ ${alertIssueSummary(redFlags)}`,
-          line1: String(redFlags[0]?.message || ""),
+          title: `⚠️ ${alertIssueSummary(alerts)}`,
+          line1: String(alerts[0]?.message || ""),
           line2: "Bugün hafif tempoda kal. Ayrıntı uygulamada.",
         },
       });
@@ -5280,8 +5281,8 @@ JSON döndür (başka metin ekleme): {"plan": {"kind": "...", "minutes": 0, "why
           title: `☀️ Hazırlık ${readiness} · ${READINESS_LABEL[readinessStatus] || ""}`.replace(/ · $/, ""),
           line1: `${slpH} · Dinlenik nabız ${bio.rhr ?? "--"}${hrvPart.replace(", ", " · ")}`,
           line2: aiDailyBrief?.headline || "Günlük durum özeti hazır.",
-          line3: redFlags.length
-            ? `⚠️ ${alertIssueSummary(redFlags)}`
+          line3: alerts.length
+            ? `⚠️ ${alertIssueSummary(alerts)}`
             : bio.body_battery_max != null ? `Enerji ${bio.body_battery_max}/100` : "",
         },
       });
@@ -7941,6 +7942,8 @@ Deno.serve(async (req: Request) => {
               })(),
             }
           : {}),
+        ...(body.app === "pulvenia" ? { app: "pulvenia", pulvenia_at: new Date().toISOString() }
+          : settings?.client_info?.pulvenia_at ? { pulvenia_at: settings.client_info.pulvenia_at } : {}),
         at: new Date().toISOString(),
       };
       const ciPatch: Record<string, any> = { client_info: clientInfo };
@@ -8317,7 +8320,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
           }
         : {};
 
-      const { data: coachCycles } = settings?.gender === "female"
+      const { data: coachCycles } = settings?.gender === "female" && !isPulvenia(settings)
         ? await supabase
             .from("menstrual_cycles")
             .select("start_date,end_date,flow_intensity")
@@ -8337,7 +8340,7 @@ Derin Analiz: ${JSON.stringify(deepContext)}
 ${MUSCLE_PROMPT_RULE}
 Akşam Hava/AQI (${ist.dateStr}): ${JSON.stringify(compactWeather)}
 Son Antrenmanlar: ${JSON.stringify(recentActSummaries)}
-Sohbet Hafızası (yalnız konu bağlamı; cümlelerini, üslubunu ve uzunluğunu tekrarlama): ${JSON.stringify(coachChatMemory(prevHistory, question))}
+Sohbet Hafızası (yalnız konu bağlamı; cümlelerini, üslubunu ve uzunluğunu tekrarlama): ${JSON.stringify(coachChatMemory(prevHistory, question, settings))}
 Soru: "${question}"
 JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlarına dayalı Türkçe koç yanıtı: ${chatStyle.length}","action_items":["...","..."],"suggested_rotation":${nextRot ? `"${nextRot.id} veya null"` : "null"}}`;
 

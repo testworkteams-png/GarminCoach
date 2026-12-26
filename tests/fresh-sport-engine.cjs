@@ -96,7 +96,7 @@ assert.deepEqual(coachChatMemory(chat,"yeni").map(h=>h.q),["İyi miyim?","c","d"
 assert.deepEqual(coachChatMemory([{q:"a",a:"b",at:"eski",extra:"x"}],"c"),[{q:"a",a:"b"}]);
 assert.deepEqual(coachChatMemory(null,"x"),[]);
 const ask = src.slice(src.indexOf('    if (action === "askCoach")'),src.indexOf("const coachAiRes = await"));
-for (const part of ["${chatStyle.voice}","${chatStyle.length}","coachChatMemory(prevHistory, question)"]) assert.ok(ask.includes(part),part);
+for (const part of ["${chatStyle.voice}","${chatStyle.length}","coachChatMemory(prevHistory, question, settings)"]) assert.ok(ask.includes(part),part);
 assert.doesNotMatch(ask,/2-4 cümle|teknik terimsiz/);
 const band = {base_hrv_min:40,base_hrv_max:55};
 assert.match(coachHrvLine(48,57,band),/bugün 48 ms, normal aralıkta; 7 günlük ortalama 57 ms, aralığın üstünde; kişinin normal aralığı 40–55 ms/);

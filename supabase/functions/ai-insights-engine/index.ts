@@ -9,7 +9,7 @@ import {
   type UserAiConfig,
   withPlanTier,
 } from "../_shared/ai-client.ts";
-import { buildSurveyPromptNote } from "../_shared/goal-templates.ts";
+import { buildSurveyPromptNote, isPulvenia, pulveniaRule, shownFlags } from "../_shared/goal-templates.ts";
 import {
   DAILY_PUSH_CAP,
   cappedPushesToday,
@@ -708,6 +708,7 @@ async function generateOrFetchInsightForUser(
 
   const cutoff14 = shiftDateStr(dateStr, -13);
   const cutoff48hIso = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+  const pulvenia = isPulvenia(settings);
   const [{ data: bios14 }, { data: acts14 }, { data: bpRecent }, { data: ecgRecent }] = await Promise.all([
     supabase
       .from("daily_biometrics")
@@ -722,14 +723,14 @@ async function generateOrFetchInsightForUser(
       .gte("start_time_local", `${cutoff14}T00:00:00+03:00`)
       .order("start_time_local", { ascending: false })
       .limit(60),
-    supabase
+    pulvenia ? { data: [] } : supabase
       .from("blood_pressure_logs")
       .select("measured_at, systolic, diastolic, pulse_bpm")
       .eq("user_id", userId)
       .gte("measured_at", cutoff48hIso)
       .order("measured_at", { ascending: false })
       .limit(1),
-    supabase
+    pulvenia ? { data: [] } : supabase
       .from("ecg_records")
       .select("recorded_at, classification, avg_hr, symptoms")
       .eq("user_id", userId)
@@ -821,8 +822,8 @@ async function generateOrFetchInsightForUser(
     health: "Sağlık & Toparlanma",
     daily: "Günlük Yaşam & Form",
   };
-  let cycleSummaryNote = "";
-  if (settings?.gender === "female") {
+  let cycleSummaryNote = pulveniaRule(settings);
+  if (settings?.gender === "female" && !pulvenia) {
     try {
       const { data: cycRows } = await supabase
         .from("menstrual_cycles")
@@ -877,7 +878,7 @@ async function generateOrFetchInsightForUser(
   }
   // Bugünün ölçüm uyarıları. "Kritik" ölçütü uygulamadaki "Kritik ikaz" gibi: bugünün ölçümü, son 24 saatin tansiyonu ve EKG'si.
   // Uygulamadan farkı: metin gün boyu kaldığı için dünkü ölçümün uyarısı sayılmaz.
-  const flags = todayBio?.log_date === dateStr && Array.isArray(todayBio.red_flags) ? todayBio.red_flags : [];
+  const flags = todayBio?.log_date === dateStr && Array.isArray(todayBio.red_flags) ? shownFlags(todayBio.red_flags, settings) : [];
   const criticalFlag = flags.some((f: any) => f?.severity === "CRITICAL");
   if (flags.length) {
     cardioNotes.push(`${criticalFlag ? "KRİTİK SAĞLIK UYARISI" : "Dikkat isteyen ölçümler"} (bugün): ${flags.map((f: any) => f?.message).filter(Boolean).join("; ")}${criticalFlag ? " — iyi bir gün gibi anlatma, dinlenmeyi öner" : ""}.`);
@@ -1194,7 +1195,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, client_info, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
@@ -1298,7 +1299,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, client_info, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),

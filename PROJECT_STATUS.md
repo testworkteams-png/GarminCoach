@@ -10,6 +10,11 @@
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
 - **Ana Kullanıcı (Owner) UUID:** `c4953941-0b4f-42b1-b18c-a3c8693aa32f`
+- **Yerel · Pulvenia sunucu ayrımı (26 Aralık, `edge/pulvenia-sade`, gönderilmedi, dağıtılmadı)** — Pulvenia v618 açılışta `reportClientInfo` ile `app: "pulvenia"` bildirir, sunucu `client_info.pulvenia_at` yazar. SQL gerekmez, web dosyası değişmez.
+  - **Pulvenia hesabında:** koç sohbeti, sabah raporu, günlük özet, antrenman ve haftalık rapor istemlerine tansiyon, EKG, döngü, oksijen, solunum ve cilt ısısı girmez. "Sağlık takibi" hedefi uyku, nabız ve harekete göre yazılır. Uyarı bildirimi yalnız dinlenik nabız, HRV ve uyku stresi için gider. Bu konular sorulursa koç uygulamanın değerlendirmediğini söyler. Kural `_shared/goal-templates.ts` → `isPulvenia`, `shownFlags`, `pulveniaRule`.
+  - **İki uygulamayı da açan hesap:** raporlar ortak kaydedildiği için VitalArc'ta da son Pulvenia kullanımından sonra 30 gün böyle yazılır. Ölçümler ve uyarı kayıtları silinmez, VitalArc ekranlarında durur.
+  - **Yalnız VitalArc kullanan hesap:** günlük özet istemi 96 örnek durumda eskisiyle birebir aynı.
+  - **Dağıtım:** `garmin-coach-engine` ve `ai-insights-engine`, ayrı onayla. Eski Pulvenia paketleri (1.0.89 ve öncesi) kendini bildirmez, 1.0.90 gerekir.
 - **Canlı · 30 günlük Pro deneme (26 Aralık, `main` `c7cdc48`, `garmin-coach-engine` v159)** — Mağaza testi süresince yeni üyenin ücretsiz Pro süresi 7 yerine 30 gün (`garmin-coach-engine` → `TRIAL_DAYS`). Var olan üyelerin süresi değişmez. VitalArc web metni hâlâ 7 gün yazar. Test bitince 7'ye döner.
 - **Canlı · Yapay zekâ koruması (26 Aralık)** — Web dosyası değişmez, sürüm v580 kalır.
   - **Kimi kapsar:** Pulvenia'da 18 yaş beyanı vermiş hesap (`adult_confirmed`). Yapay zekâ yalnız açık izinle çalışır. Silme bekleyen ya da doğum bilgisi 18 yaşla çelişen hesapta kapalıdır.

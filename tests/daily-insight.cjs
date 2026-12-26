@@ -6,12 +6,14 @@ const {generateKeyPairSync} = require("node:crypto");
 const {stripTypeScriptTypes} = require("node:module");
 const read = file => readFileSync("supabase/functions/"+file,"utf8"), source = read("ai-insights-engine/index.ts");
 let prompt = "", answer = null, saved = null, rows = {};
-const {generate,templates} = new Function("callAiJson",stripTypeScriptTypes(read("_shared/goal-templates.ts").replace(/^export /gm,"") + `
+const {generate,templates,surveyNote,memory} = new Function("callAiJson",stripTypeScriptTypes(read("_shared/goal-templates.ts").replace(/^export /gm,"") + `
   const recordPersonalAiStatus = async () => {}, withPlanTier = config => config;
-  ` + source.slice(source.indexOf("const ALLOWED_ORIGINS"),source.indexOf("Deno.serve("))) + "\nreturn {generate:generateOrFetchInsightForUser,templates:GOAL_TEMPLATES};")(
+  ` + source.slice(source.indexOf("const ALLOWED_ORIGINS"),source.indexOf("Deno.serve("))) + "\nreturn {generate:generateOrFetchInsightForUser,templates:GOAL_TEMPLATES,surveyNote:buildSurveyPromptNote,memory:coachChatMemory};")(
   async (_,ask) => { prompt = ask.prompt; return answer ? {ok:true,data:answer} : {ok:false,attempts:1}; });
 // Yalnız istenen sütunları döndürür.
+let asked = [];
 const db = {from(table){
+  asked.push(table);
   let cols = "*";
   const q = {
     select(list){ cols = list; return q; },eq(){ return q; },gte(){ return q; },order(){ return q; },limit(){ return q; },
@@ -22,10 +24,10 @@ const db = {from(table){
 }};
 const day = "2026-01-15", hoursAgo = h => new Date(Date.now()-h*3600000).toISOString();
 const night = (i,more={}) => ({log_date:new Date(Date.parse(day)-i*86400000).toISOString().slice(0,10),readiness_score:80,sleep_score:82,sleep_seconds:27000,hrv_nightly_avg:60,rhr:55,steps:6000,red_flags:[],...more});
-const run = async ({today={},past={},goals,from=0,bp=[],ecg=[],acts=[],survey=null}={}) => {
-  rows = {daily_biometrics:Array.from({length:14},(_,i)=>night(i+from,i ? past : today)),blood_pressure_logs:bp,ecg_records:ecg,activities:acts};
-  prompt = ""; saved = null;
-  await generate(db,"user",{ai_insights_enabled:true,onboarding_survey:survey,goals},{},day);
+const run = async ({today={},past={},goals,from=0,bp=[],ecg=[],acts=[],survey=null,more={}}={}) => {
+  rows = {daily_biometrics:Array.from({length:14},(_,i)=>night(i+from,i ? past : today)),blood_pressure_logs:bp,ecg_records:ecg,activities:acts,menstrual_cycles:[{start_date:day}]};
+  prompt = ""; saved = null; asked = [];
+  await generate(db,"user",{ai_insights_enabled:true,onboarding_survey:survey,goals,...more},{},day);
   return saved;
 };
 const flag = severity => [{metric:"RHR",severity,message:"Örnek ölçüm"}];
@@ -94,6 +96,26 @@ async function testPush() {
   assert.ok(prompt.includes("Dikkat isteyen ölçümler (bugün): Örnek ölçüm.") && !prompt.includes("KRİTİK SAĞLIK"));
   await run({from:1,today:{red_flags:flag("CRITICAL")}});
   assert.ok(!prompt.includes("Örnek ölçüm"),"dünkü kaydın uyarısı bugünün sayılmaz");
+
+  // Pulvenia: tıbbi kayıt sorgulanmaz, metne girmez. VitalArc aynı kayıtla eskisi gibi çalışır.
+  const medical = {bp:[{measured_at:hoursAgo(1),systolic:171,diastolic:102}],ecg:[{recorded_at:hoursAgo(1),classification:"afib"}],survey:{goals:["health"]},
+    today:{red_flags:[{metric:"SPO2",severity:"CRITICAL",message:"Oksijen örneği"},{metric:"RESP",severity:"WARN",message:"Solunum örneği"},{metric:"HRV",severity:"WARN",message:"HRV örneği"}]}};
+  const ago = d => new Date(Date.now()-d*86400000).toISOString(), tables = ["blood_pressure_logs","ecg_records","menstrual_cycles"];
+  for (const [client_info,sade] of [[{app:"pulvenia"},true],[{web:"v580",pulvenia_at:ago(29)},true],[{web:"v580",pulvenia_at:ago(31)},false],[{web:"v580"},false],[null,false]]) {
+    const row = await run({...medical,more:{gender:"female",client_info}}), name = JSON.stringify(client_info);
+    assert.deepEqual(tables.map(t=>asked.includes(t)),tables.map(()=>!sade),name);
+    for (const word of ["171/102","AFib","Oksijen örneği","Solunum örneği","Regl Dönemi","ev tansiyonu ortalaması","ilaç uyumu"]) assert.equal(prompt.includes(word),!sade,name+" "+word);
+    assert.ok(prompt.includes("HRV örneği") && prompt.includes("spor, uyku ve kilo içindir")===sade,name);
+    answer = null;
+    assert.equal((await run({...medical,more:{gender:"female",client_info}})).title==="Önce Uyarına Bak",!sade,name+" hazır metin");
+    answer = {category:"genel",title:"Başlık",summary:"Özet",action_tip:"Öneri"};
+  }
+  assert.equal(source.match(/\.select\("user_id, display_name[^"]*, client_info,/g)?.length,2);
+  const app = {client_info:{app:"pulvenia"},onboarding_survey:{goals:["running","health"]}};
+  for (const use of ["daily","workout","weekly","chat"]) assert.doesNotMatch(surveyNote(app,use),/tansiyon|SpO|EKG|ilaç|laboratuvar/i,use);
+  // Koç sohbeti: Pulvenia'da eski tıbbi yazışma belleğe alınmaz.
+  const chats = [{q:"Tansiyonum nasıl?",a:"Örnek"},{q:"Bugün ne yapayım?",a:"Luteal fazdasın"},{q:"Koşu?",a:"Kolay koş"}];
+  assert.deepEqual([memory(chats,"Yeni",app).length,memory(chats,"Yeni",{}).length,memory(chats,"Yeni").length],[1,3,3]);
 
   // Kısa gece: hedefin ya da son 7 kaydın ortalamasının en az 1 saat altı. Süre gelmemişse kural yazılmaz.
   for (const [seconds,goal,past,short] of [[18000,null,27000,true],[23400,null,27000,true],[23460,null,27000,false],[21600,6,21600,false],[27000,null,31200,true],[27000,null,31000,false],[null,null,27000,false]]) {

@@ -103,7 +103,7 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
   const beginner = db([walk(5)]);
   const report = new Function("supabase",stripTypeScriptTypes(`${source.slice(from,to)}
     async function build() {
-      const userId = "test", ist = {dateStr:"2025-02-11"}, bio = {}, activeSettings = null, firstName = "", athletePromptCtx = "", readiness = 70, redFlags = [], eveningWeather = {};
+      const userId = "test", ist = {dateStr:"2025-02-11"}, bio = {}, activeSettings = null, firstName = "", athletePromptCtx = "", readiness = 70, redFlags = [], alerts = [], eveningWeather = {};
       const coachHrvLine = () => "HRV", recentWorkoutsForPlan = acts => acts.length;
       ${part(source,"    const [{ data: ctxBios }","    const canDailyAi")}
       return prompt;

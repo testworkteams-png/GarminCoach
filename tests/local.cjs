@@ -188,6 +188,14 @@ async function run() {
           await setConsent(null,declared);
         }
         console.log("Yapay zekâ izni sunucuda geçti.");
+        // Pulvenia kendini bildirir; aynı hesapta VitalArc açılınca son Pulvenia tarihi korunur. Bilinmeyen ad kaydedilmez.
+        const seen = async app => (await (await page.request.post(engine,{headers,data:{action:"reportClientInfo",web:"v1",platform:"browser",device:{},app}})).json()).client_info;
+        const fresh = await seen("baska");
+        assert.deepEqual([fresh.app,fresh.pulvenia_at],[undefined,undefined]);
+        const first = await seen("pulvenia"), later = await seen();
+        assert.ok(first.app==="pulvenia" && Date.parse(first.pulvenia_at)>0);
+        assert.deepEqual([later.app,later.pulvenia_at],[undefined,first.pulvenia_at]);
+        console.log("Pulvenia bildirimi sunucuda geçti.");
       }
       if (visual) {
         const skip = page.locator("[data-ob-skip]:visible").first();

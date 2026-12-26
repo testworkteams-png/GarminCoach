@@ -11,8 +11,9 @@ const code = stripTypeScriptTypes([
 ].join("\n"));
 
 const today = "2026-01-10", ist = {dateStr:today,hour:8,minute:40,dayOfWeekTr:"Cumartesi"};
-function day({provider="garmin",ai=true,goals,avg}={}) {
-  const settings = {user_id:"u",base_hrv_min:50,base_hrv_max:70,base_rhr:50,rhr_warn_threshold:56,rhr_extreme_threshold:60,goals};
+const {shownFlags} = new Function(stripTypeScriptTypes(readFileSync("supabase/functions/_shared/goal-templates.ts","utf8").replace(/^export /gm,""))+"\nreturn {shownFlags};")();
+function day({provider="garmin",ai=true,goals,avg,flags=[],client_info}={}) {
+  const settings = {user_id:"u",base_hrv_min:50,base_hrv_max:70,base_rhr:50,rhr_warn_threshold:56,rhr_extreme_threshold:60,goals,client_info};
   const db = {row:null,prompts:[],texts:[],notes:[],logs:[],aiOk:ai};
   const answer = table => ({data:table==="daily_biometrics" ? db.row && [db.row] : []});
   const supabase = {from(table) {
@@ -26,9 +27,9 @@ function day({provider="garmin",ai=true,goals,avg}={}) {
   const stubs = {
     aktifKonumuBelirle:async()=>({active_city:"Örnek"}),havaMotoruVeAksamKadran:async()=>({eveningWeather:{city:"Örnek",temp_c:15,aqi_max:20,dial_level:"YEŞİL"}}),
     resolveGarminCredentials:()=>({garminKey:"k",aiConfig:{isPersonal:false},provider}),syncFromGarminForUser:async()=>({synced:true,patch:db.patch}),
-    calibrateAdaptiveBaselinesIfNeeded:async(_s,_u,s)=>s,computeMenstrualPhaseContext:()=>null,buildAthletePromptContext:()=>"",detectRedFlags:()=>[],
+    calibrateAdaptiveBaselinesIfNeeded:async(_s,_u,s)=>s,computeMenstrualPhaseContext:()=>null,buildAthletePromptContext:()=>"",detectRedFlags:()=>flags,shownFlags,
     formatAthleteFirstName:()=>"",muscleActivities:async()=>[],buildDeepAthleteContext:()=>({sleep_7d_avg_h:avg}),recentWorkoutsForPlan:()=>[],coachHrvLine:()=>"",MUSCLE_PROMPT_RULE:"",
-    hasPlanTier:()=>true,resolveEffectiveTier:()=>"pro",alertIssueSummary:()=>"",DEFAULT_CITY:"Örnek",inQuietHours:()=>false,
+    hasPlanTier:()=>true,resolveEffectiveTier:()=>"pro",alertIssueSummary:list=>list.map(f=>f.metric).join(),DEFAULT_CITY:"Örnek",inQuietHours:()=>false,
     sendUserNotification:async(_s,_u,n)=>{ db.notes.push(n.title); },
     callUserAiJson:async(_s,_u,_c,prompt)=>{ db.texts.push(prompt); db.prompts.push(Number(prompt.match(/Hazırlık (\d+)\/100/)[1]));
       return db.aiOk ? {ok:true,modelUsed:"ornek",data:{headline:"Rapor "+db.prompts.length,plan:{kind:"walk",minutes:20,why:"Örnek"}}} : {ok:false,attempts:1,errorCode:"HTTP_503"}; }
@@ -105,6 +106,14 @@ function day({provider="garmin",ai=true,goals,avg}={}) {
     await d.sync({body_battery_max:75,wake:75,sleep_seconds:seconds});
     assert.doesNotMatch(d.texts[0], /Örnek/);
     assert.deepEqual([d.texts.length,d.texts[0].includes(text),d.texts[0].includes("uykuyu övme")],[1,true,short],`${seconds} sn, hedef ${goal}, ortalama ${avg}`);
+  }
+  // Pulvenia'da oksijen ve solunum uyarısı rapora ve bildirime girmez; kayıt tam saklanır. Yalnız bu uyarılar varsa bildirim de gitmez.
+  const flag = metric => ({metric,severity:"WARN",message:metric+" örneği"});
+  for (const [client_info,flags,shown] of [[{app:"pulvenia"},["SPO2","RESP"],[]],[{app:"pulvenia"},["SPO2","HRV"],["HRV"]],[{web:"v580"},["SPO2","HRV"],["SPO2","HRV"]]]) {
+    d = day({client_info,flags:flags.map(flag)});
+    await d.sync({body_battery_max:75,wake:75});
+    assert.ok(d.texts[0].includes(`Uyarılar: ${JSON.stringify(shown.map(flag))}.`),d.texts[0]);
+    assert.deepEqual([d.row.red_flags.map(f=>f.metric),d.notes.filter(n=>n.startsWith("⚠️"))],[flags,shown.length ? ["⚠️ "+shown.join()] : []]);
   }
   console.log("Sabah raporunun beklemesi, yenilenmesi ve kısa gece kuralı geçti.");
 })().catch(e=>{ console.error(e.message); process.exit(1); });
