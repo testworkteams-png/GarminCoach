@@ -6,9 +6,9 @@ const {generateKeyPairSync} = require("node:crypto");
 const {stripTypeScriptTypes} = require("node:module");
 const read = file => readFileSync("supabase/functions/"+file,"utf8"), source = read("ai-insights-engine/index.ts");
 let prompt = "", answer = null, saved = null, rows = {};
-const {generate,templates,surveyNote,memory} = new Function("callAiJson",stripTypeScriptTypes(read("_shared/goal-templates.ts").replace(/^export /gm,"") + `
+const {generate,templates,surveyNote,memory,fixed} = new Function("callAiJson",stripTypeScriptTypes(read("_shared/goal-templates.ts").replace(/^export /gm,"") + `
   const recordPersonalAiStatus = async () => {}, withPlanTier = config => config;
-  ` + source.slice(source.indexOf("const ALLOWED_ORIGINS"),source.indexOf("Deno.serve("))) + "\nreturn {generate:generateOrFetchInsightForUser,templates:GOAL_TEMPLATES,surveyNote:buildSurveyPromptNote,memory:coachChatMemory};")(
+  ` + source.slice(source.indexOf("const ALLOWED_ORIGINS"),source.indexOf("Deno.serve("))) + "\nreturn {generate:generateOrFetchInsightForUser,templates:GOAL_TEMPLATES,fixed:pulveniaMedicalAnswer,surveyNote:buildSurveyPromptNote,memory:coachChatMemory};")(
   async (_,ask) => { prompt = ask.prompt; return answer ? {ok:true,data:answer} : {ok:false,attempts:1}; });
 // Yalnız istenen sütunları döndürür.
 let asked = [];
@@ -116,6 +116,10 @@ async function testPush() {
   // Koç sohbeti: Pulvenia'da eski tıbbi yazışma belleğe alınmaz.
   const chats = [{q:"Tansiyonum nasıl?",a:"Örnek"},{q:"Bugün ne yapayım?",a:"Luteal fazdasın"},{q:"Koşu?",a:"Kolay koş"}];
   assert.deepEqual([memory(chats,"Yeni",app).length,memory(chats,"Yeni",{}).length,memory(chats,"Yeni").length],[1,3,3]);
+  // Açık tıbbi soru Pulvenia'da sabit yanıt alır, spor sorusu yapay zekâya gider. VitalArc'ta kural çalışmaz.
+  for (const q of ["Tansiyonum nasıl?","TANSİYONUM KAÇ","TANSIYON","Kan basıncım","EKG'm normal mi","İlacımı aldım, koşayım mı","ilacim","Tahlil sonucum","Adet döngüm","adet gördüm","Regl oldum","SpO₂ kaç"])
+    assert.ok(fixed(q,app)?.includes("hekimine danış") && fixed(q,{})===null,q);
+  for (const q of ["Bugün hangi kas grubunu çalışmalıyım?","10 adet şınav yeter mi","Antrenman döngüsü nasıl kurulur","Uyku borcum","Oksijen kullanımım artar mı","Kilo verirken ne yapmalıyım"]) assert.equal(fixed(q,app),null,q);
 
   // Kısa gece: hedefin ya da son 7 kaydın ortalamasının en az 1 saat altı. Süre gelmemişse kural yazılmaz.
   for (const [seconds,goal,past,short] of [[18000,null,27000,true],[23400,null,27000,true],[23460,null,27000,false],[21600,6,21600,false],[27000,null,31200,true],[27000,null,31000,false],[null,null,27000,false]]) {

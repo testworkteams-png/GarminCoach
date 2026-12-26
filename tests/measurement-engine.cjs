@@ -120,7 +120,7 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
       const action = "askCoach", body = {question:"Bugün ne yapayım?"}, effectiveTier = "pro", userId = "test", settings = {adult_confirmed:true,ai_consent:true,deletion_requested_at:null}, integration = null;
       const aiConfig = {isPersonal:false}, ist = {dateStr:"2025-02-11"};
       const hasPlanTier = () => true, checkAiQuota = async () => true, formatAthleteFirstName = () => "", computeMenstrualPhaseContext = () => null;
-      const buildAthletePromptContext = () => "", coachChatStyle = () => ({}), coachHrvLine = () => "HRV", coachChatMemory = () => [];
+      const buildAthletePromptContext = () => "", coachChatStyle = () => ({}), coachHrvLine = () => "HRV", coachChatMemory = () => [], pulveniaMedicalAnswer = () => null;
       let sent;
       const callUserAiJson = async (...args) => { sent = args[3]; return {ok:Boolean(data),data,debug:[]}; };
       const reply = body => ({...body.reply,prompt:sent});

@@ -18,7 +18,7 @@ import {
   hasAiConsent,
   isAiOff,
 } from "../_shared/ai-client.ts";
-import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, isPulvenia, pulveniaRule, shownFlags, type GoalFeature } from "../_shared/goal-templates.ts";
+import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, isPulvenia, pulveniaMedicalAnswer, pulveniaRule, shownFlags, type GoalFeature } from "../_shared/goal-templates.ts";
 import { buildFeedbackPrompt, cleanFeedbackText, isCoachReport, normalizeTriage, ruleVerdict } from "../_shared/feedback-triage.ts";
 import {
   CAPPED_TYPES,
@@ -8276,6 +8276,10 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       }
       const question = String(body.question || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 800);
       if (!question) return reply({ ok: false, error: "Soru boş olamaz." }, 400);
+      const medicalAnswer = pulveniaMedicalAnswer(question, settings);
+      if (medicalAnswer) {
+        return reply({ ok: true, reply: { answer: medicalAnswer, action_items: [], suggested_rotation: null, model_used: "LOCAL_DETERMINISTIC", source: "LOCAL_DETERMINISTIC" } });
+      }
       if (!aiConfig.isPersonal && !(await checkAiQuota(supabase, userId, "askCoach", 30))) {
         return reply({ ok: false, error: "Günlük koç sohbeti sınırına (30) ulaşıldı. Yarın tekrar deneyin." }, 429);
       }

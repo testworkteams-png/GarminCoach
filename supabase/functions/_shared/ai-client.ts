@@ -1128,7 +1128,7 @@ export async function callAiJson(config: UserAiConfig, req: AiJsonRequest, db?: 
       localContext = true;
       // Eski istemden ek, sistem metni veya sohbet geçmişi kopyalama.
       req = {
-        prompt: `Ölçümlere erişimin yok. Yalnız soruya genel, kısa bir Türkçe yanıt ver. Kişisel değer, hedef ya da antrenman kararı uydurma. JSON biçimi {"answer":"...","action_items":[]}. Soru: ${JSON.stringify(req.userQuestion.slice(0, 800))}`,
+        prompt: `Soruya yalnız genel, kısa ve işe yarar bir Türkçe bilgi ver. Kişinin ölçümleri bu isteğe bilerek eklenmedi; uygulama kişisel özetini ve sıradaki kas bölgesini yanıtının altında kendisi gösterir. Ölçümlere ya da programa erişimin olmadığından söz etme, öneri veremeyeceğini yazma, kişiden ölçüm isteme. Belirli bir kas bölgesi ya da antrenman seçme, kişisel değer veya hedef uydurma. Sağlık sorusu değilse hekime yönlendirme. Tansiyon, EKG, ilaç, tahlil, adet döngüsü, oksijen, solunum ya da cilt ısısı sorulursa yalnız uygulamanın bunları değerlendirmediğini ve hekime danışmasını söyle. JSON biçimi {"answer":"...","action_items":[]}. Soru: ${JSON.stringify(req.userQuestion.slice(0, 800))}`,
         usage: req.usage, temperature: 0.25, maxOutputTokens: 800,
       };
     }

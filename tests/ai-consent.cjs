@@ -53,6 +53,8 @@ const read = f => readFileSync(`supabase/functions/${f}/index.ts`,"utf8");
       const chat = await run(config,adult,{systemPrompt:"GİZLİ",files:[{mimeType:"image/png",dataBase64:"HC_FILE"}],userQuestion:"Dinlenme nasıl planlanır?",usage:{userId:"test",feature:"coach_chat"}},db);
       assert.ok(chat.went && chat.localContext);
       assert.match(sent,/Dinlenme nasıl/);
+      // Uygulamanın kendi özetiyle çelişmez, ölçüm istemez, tıbbi konuyu değerlendirmez.
+      for (const rule of [/erişimin olmadığından söz etme/,/kişiden ölçüm isteme/,/Tansiyon, EKG, .*değerlendirmediğini/]) assert.match(sent,rule);
       assert.doesNotMatch(sent,/ÖLÇÜM|GİZLİ|HC_FILE/);
       for (const feature of ["lab_summary","lab_ocr","med_ocr","scale_ocr","bp_ocr","ecg_ocr","feedback_triage","ai_test"]) assert.ok((await run(config,adult,{usage:{userId:"test",feature}},db)).went,feature);
     }

@@ -196,6 +196,14 @@ async function run() {
         const first = await seen("pulvenia"), later = await seen();
         assert.ok(first.app==="pulvenia" && Date.parse(first.pulvenia_at)>0);
         assert.deepEqual([later.app,later.pulvenia_at],[undefined,first.pulvenia_at]);
+        const ask = async question => { const r = await (await page.request.post(engine,{headers,data:{action:"askCoach",question}})).json(); return r.reply?.answer || "yanıt yok: "+(r.code || r.error); };
+        try {
+          await setConsent(true);
+          assert.match(await ask("Tansiyonum nasıl?"),/değerlendirmez.*hekimine danış/);
+          assert.match(await ask("Deneme"),/Hazırlık Skorun/);
+        } finally {
+          await setConsent(null,declared);
+        }
         console.log("Pulvenia bildirimi sunucuda geçti.");
       }
       if (visual) {

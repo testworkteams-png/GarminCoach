@@ -102,6 +102,13 @@ export function shownFlags(flags: any[], settings: any): any[] {
 export function pulveniaRule(settings: any): string {
   return isPulvenia(settings) ? PULVENIA_RULE : "";
 }
+/** Pulvenia'da açıkça tıbbi soru yapay zekâya gitmez, sabit yanıt alır. Büyük harf ve Türkçe harfsiz yazım da tanınır. */
+export function pulveniaMedicalAnswer(question: string, settings: any): string | null {
+  const q = question.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/\p{M}/gu, "");
+  return isPulvenia(settings) && /tansiyon|kan basinc|\bekg|\bafib|\bilac|tahlil|\bregl|\badet (?:dongu|gor|gun|kanama)|\bspo[2₂]/.test(q)
+    ? "Pulvenia spor, uyku ve kilo içindir. Tansiyon, EKG, ilaç, tahlil ve adet döngüsünü değerlendirmez. Bu konuda hekimine danış."
+    : null;
+}
 
 const FREQ_MAP: Record<string, string> = {
   "0-1": "haftada 0-1 gün", "2-3": "haftada 2-3 gün", "4-5": "haftada 4-5 gün", "6+": "haftada 6+ gün",
