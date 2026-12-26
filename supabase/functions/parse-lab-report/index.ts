@@ -331,14 +331,14 @@ async function resolveLabAiConfig(
     supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
     supabase
       .from("athlete_settings")
-      .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent")
+      .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, deletion_requested_at")
       .eq("user_id", userId)
       .maybeSingle(),
   ]);
   const userInt = Array.isArray(data) ? data[0] : data;
   return {
     // v194 — Merkezi paket kuralı: Temel pakette YZ (ortak havuz / kişisel anahtar) çağrılmaz.
-    aiConfig: withPlanTier(resolveUserAiConfig(userInt), resolveEffectiveTier(planRow, userId), planRow?.ai_consent),
+    aiConfig: withPlanTier(resolveUserAiConfig(userInt), resolveEffectiveTier(planRow, userId), planRow),
     prevAiError: userInt?.ai_last_error || null,
   };
 }
@@ -409,7 +409,7 @@ async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, req
   const force = Boolean(body.force);
 
   const [repRes, medRes] = await Promise.all([
-    supabase.from("lab_reports").select("id, report_date, lab_name, ai_summary").eq("user_id", authUser.id).order("report_date", { ascending: false }).limit(30),
+    supabase.from("lab_reports").select("id, report_date, ai_summary").eq("user_id", authUser.id).order("report_date", { ascending: false }).limit(30),
     supabase.from("medications").select("name, dose, kind").eq("user_id", authUser.id).eq("active", true).limit(200),
   ]);
 
@@ -480,6 +480,11 @@ async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, req
     }
   }
 
+  const previousLabel = (current: string, previous: string) => {
+    const days = Math.round((Date.parse(current) - Date.parse(previous)) / 86400000);
+    return days > 0 && Number.isFinite(days) ? `${days} gün önce` : "önceki";
+  };
+  const medNames = [...new Set(activeMeds.map((m: any) => m.name).filter(Boolean))].join(", ") || "yok";
   const trendLines: string[] = [];
   const latestRows: string[] = [];
   for (const [name, pts] of series.entries()) {
@@ -489,12 +494,12 @@ async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, req
       ? "YÜKSEK"
       : Number(last.value) < Number(last.ref_low ?? -Infinity)
         ? "DÜŞÜK"
-        : "normal";
-    if (fl !== "normal" || prev) {
+        : last.ref_low == null && last.ref_high == null ? "referans yok" : "normal";
+    if ((fl !== "normal" && fl !== "referans yok") || prev) {
       const refStr = last.ref_low != null || last.ref_high != null ? `ref ${last.ref_low ?? "-"}–${last.ref_high ?? "-"}` : "";
-      const prevStr = prev ? ` (önceki ${prev.date}: ${prev.value})` : "";
+      const prevStr = prev ? ` (${previousLabel(last.date, prev.date)}: ${prev.value})` : "";
       const line = `- ${name}: ${last.value} ${last.unit || ""} [${fl}] ${refStr}${prevStr}`;
-      if (fl !== "normal" || Math.abs(Number(last.value) - Number(prev?.value ?? last.value)) > 0.01) {
+      if ((fl !== "normal" && fl !== "referans yok") || Math.abs(Number(last.value) - Number(prev?.value ?? last.value)) > 0.01) {
         trendLines.push(line);
       } else {
         latestRows.push(line);
@@ -514,26 +519,26 @@ async function handleAnalyzeSummary(supabase: any, authUser: any, body: any, req
         ? "YÜKSEK"
         : r.ref_low != null && Number(r.value) < Number(r.ref_low)
           ? "DÜŞÜK"
-          : "normal";
+          : r.ref_low == null && r.ref_high == null ? "referans yok" : "normal";
       const pts = (series.get(r.test_name) || []).filter((p: any) => p.date < target.report_date);
       const prev = pts.length ? pts[pts.length - 1] : null;
-      return `- ${r.test_name}: ${r.value} ${r.unit || ""} [${fl}] (ref ${r.ref_low ?? "-"}–${r.ref_high ?? "-"})${prev ? ` [önceki ${prev.date}: ${prev.value}]` : ""}`;
+      return `- ${r.test_name}: ${r.value} ${r.unit || ""} [${fl}] (ref ${r.ref_low ?? "-"}–${r.ref_high ?? "-"})${prev ? ` [${previousLabel(target.report_date, prev.date)}: ${prev.value}]` : ""}`;
     });
-    focusPrompt = `Seçili Rapor: ${target.report_date} · ${target.lab_name || "Laboratuvar"} (${tRows.length} değer).
+    focusPrompt = `Seçili Rapor (${tRows.length} değer).
 Rapordaki değerler (sınır dışılar ve önceki karşılaştırmalar dahil):
 ${lines.slice(0, 65).join("\n")}
 
-Görev: Bu tek raporu 3-4 kısa, sade Türkçe cümleyle yorumla. Madde işareti kullanma, akıcı tek paragraf yaz. Varsa yüksek/düşük değerleri ve önceki tarihe göre iyileşme/değişimleri (örn. LDL düşüşü) vurgula; tümü normalse netçe belirt. Aktif takviyelerle (${activeMeds.map((m: any) => m.name).join(", ") || "yok"}) uyumluysa kısaca değin, sonunda hekim kontrolünü hatırlat.
+Görev: Bu tek raporu 3-4 kısa, sade Türkçe cümleyle yorumla. Madde işareti kullanma, akıcı tek paragraf yaz. Yalnızca verilen referans sınırlarıyla karşılaştır. Değişimin yönünü belirt. Referans yoksa normal veya anormal deme. Aktif ilaç ve takviyelerle (${medNames}) nedensellik veya uygunluk ilişkisi kurma. Sonuçları ve varsa ilaç listesini hekimle değerlendirmeyi hatırlat.
 Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Türkçe yorum"}`;
   } else {
-    focusPrompt = `Tüm Raporlar Birleşik Özet (${reports.length} rapor: ${ascReports.map((r: any) => r.report_date).join(", ")}).
-Aktif İlaç/Takviyeler: ${activeMeds.map((m: any) => `${m.name}${m.dose ? " (" + m.dose + ")" : ""}`).join(", ") || "yok"}.
+    focusPrompt = `Tüm Raporlar Birleşik Özet (${reports.length} rapor).
+Aktif İlaç/Takviyeler: ${medNames}.
 Öne çıkan sınır dışı değerler ve tarihler arası değişimler:
 ${trendLines.slice(0, 45).join("\n")}
 Ek takipler:
 ${latestRows.slice(0, 15).join("\n")}
 
-Görev: Kullanıcının tüm tahlil geçmişini ve takviyelerini birlikte değerlendiren 3-4 kısa, anlaşılır Türkçe cümlelik akıcı bir özet yaz. Madde işareti kullanma, tek paragraf olsun. Güncel dikkat gerektiren değerleri (yüksek/düşük), önceki ölçümlere kıyasla iyiye/kötüye giden trendleri ve takviye uyumunu özetle; son cümlede klinik değerlendirme için doktora danışılmasını belirt.
+Görev: Kullanıcının tüm tahlil geçmişini ve takviyelerini birlikte değerlendiren 3-4 kısa, anlaşılır Türkçe cümlelik akıcı bir özet yaz. Madde işareti kullanma, tek paragraf olsun. Güncel dikkat gerektiren değerleri (yüksek/düşük), önceki ölçümlere göre artış ve azalışları özetle. Referans yoksa normal veya anormal deme. İlaç ve takviyelerin etkisi veya uygunluğu hakkında çıkarım yapma. Son cümlede klinik değerlendirme için doktora danışılmasını belirt.
 Yalnızca şu JSON şemasını döndür: {"summary": "3-4 cümlelik akıcı Türkçe yorum"}`;
   }
 

@@ -103,6 +103,7 @@ function day({provider="garmin",ai=true,goals,avg}={}) {
   ]) {
     d = day({goals:goal && {sleep_target_hours:goal},avg});
     await d.sync({body_battery_max:75,wake:75,sleep_seconds:seconds});
+    assert.doesNotMatch(d.texts[0], /Örnek/);
     assert.deepEqual([d.texts.length,d.texts[0].includes(text),d.texts[0].includes("uykuyu övme")],[1,true,short],`${seconds} sn, hedef ${goal}, ortalama ${avg}`);
   }
   console.log("Sabah raporunun beklemesi, yenilenmesi ve kısa gece kuralı geçti.");

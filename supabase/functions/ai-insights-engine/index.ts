@@ -773,10 +773,10 @@ async function generateOrFetchInsightForUser(
 
   const likedTopics = (pastInsights || [])
     .filter((i: any) => i.feedback === 1)
-    .map((i: any) => `[${i.category}] ${i.title}`);
+    .map((i: any) => i.category);
   const dislikedTopics = (pastInsights || [])
     .filter((i: any) => i.feedback === -1)
-    .map((i: any) => `[${i.category}] ${i.title}`);
+    .map((i: any) => i.category);
 
   // Kısa gece ölçüsü sabah raporuyla aynı (garmin-coach-engine): süre, hedefin ya da son 7 kaydın ortalamasının en az 1 saat altında.
   const sleepGoalH = Number(settings?.goals?.sleep_target_hours) || 7.5;
@@ -807,7 +807,6 @@ async function generateOrFetchInsightForUser(
 
   const latestActSummary = recentActs[0]
     ? {
-        name: recentActs[0].activity_name,
         type: recentActs[0].activity_type,
         date: recentActs[0].start_time_local ? toIstanbulDateStr(recentActs[0].start_time_local) : null,
         duration_min: Math.round(Number(recentActs[0].duration_seconds || 0) / 60),
@@ -840,7 +839,7 @@ async function generateOrFetchInsightForUser(
           const dayNum = diffD + 1;
           const ovul = Math.max(pLen + 3, cLen - 14);
           const ph = dayNum <= pLen ? "Regl Dönemi" : dayNum < ovul - 1 ? "Foliküler Faz" : dayNum <= ovul + 1 ? "Yumurtlama Penceresi" : "Luteal Faz";
-          cycleSummaryNote = `Döngü Bağlamı: Gün ${dayNum}/${cLen} (${ph}).`;
+          cycleSummaryNote = `Döngü Bağlamı: ${ph}.`;
         }
       }
     } catch (_) {}
@@ -890,8 +889,7 @@ async function generateOrFetchInsightForUser(
   const cardioSummaryNote = cardioNotes.join(" ");
 
   const userPrompt = `Bugünün tarihi: ${dateStr}
-${firstName ? `Sporcunun adı: ${firstName} (doğal bir yerde adı ile hitap edebilirsin).` : ""}
-Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}${settings?.gender === "female" ? " · Cinsiyet: Kadın" : settings?.gender === "male" ? " · Cinsiyet: Erkek" : ""}
+Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}
 ${cycleSummaryNote}
 ${cardioSummaryNote}
 ${buildSurveyPromptNote(settings)}
@@ -912,7 +910,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
 }`;
 
   // v194 — Merkezi paket kuralı: plan çağrı anında bildirilir (Temel → PLAN_REQUIRED, sağlayıcıya gidilmez).
-  const aiRes = await callAiJson(withPlanTier(aiConfig, resolveEffectiveTier(settings, userId), settings?.ai_consent), {
+  const aiRes = await callAiJson(withPlanTier(aiConfig, resolveEffectiveTier(settings, userId), settings), {
     prompt: userPrompt,
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0.35,
@@ -920,7 +918,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
     timeoutMs: 22000,
     totalDeadlineMs: 45000,
     usage: { userId, feature: "daily_insight" },
-  });
+  }, supabase);
   await recordPersonalAiStatus(supabase, userId, prevAiError, aiRes);
 
   const aiParsed = aiRes.ok ? aiRes.data : null;
@@ -1196,7 +1194,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
@@ -1300,7 +1298,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, cycle_length_days, period_length_days, goals, onboarding_survey")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),

@@ -93,6 +93,7 @@ for (const s of [null,{},{onboarding_survey:{tone:"x"}}]) assert.deepEqual(coach
 const chat = ["a","İyi miyim?","c","d"].map(q=>({q,a:q+"!"}));
 assert.deepEqual(coachChatMemory(chat," iyi miyim? ").map(h=>h.q),["c","d"]);
 assert.deepEqual(coachChatMemory(chat,"yeni").map(h=>h.q),["İyi miyim?","c","d"]);
+assert.deepEqual(coachChatMemory([{q:"a",a:"b",at:"eski",extra:"x"}],"c"),[{q:"a",a:"b"}]);
 assert.deepEqual(coachChatMemory(null,"x"),[]);
 const ask = src.slice(src.indexOf('    if (action === "askCoach")'),src.indexOf("const coachAiRes = await"));
 for (const part of ["${chatStyle.voice}","${chatStyle.length}","coachChatMemory(prevHistory, question)"]) assert.ok(ask.includes(part),part);

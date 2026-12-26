@@ -40,9 +40,10 @@ def setup():
     if sql("select to_regclass('public.athlete_settings') is not null") == "t":
         if not accounts.exists() or sql("select count(*) from public.athlete_settings") != "3":
             sys.exit("Yerel tablolar mevcut. Otomatik silme veya üzerine yazma yapılmadı.")
-        if sql("select to_regclass('public.signup_attempts') is null") == "t":
-            sql("begin;\n" + Path("supabase/migrations/20261226000007_signup_limits.sql").read_text() + "\ncommit;")
-            sql("notify pgrst, 'reload schema'")
+        for table, file in (("ai_context_without_hc", "20261226000006_ai_context_without_hc"), ("signup_attempts", "20261226000007_signup_limits")):
+            if sql(f"select to_regclass('public.{table}') is null") == "t":
+                sql("begin;\n" + Path(f"supabase/migrations/{file}.sql").read_text() + "\ncommit;")
+                sql("notify pgrst, 'reload schema'")
         sql(daily)
         print("Yerel şema kurulu. Eksik demo günleri tamamlandı.")
         return

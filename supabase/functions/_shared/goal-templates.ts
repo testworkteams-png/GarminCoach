@@ -112,7 +112,8 @@ export function coachHrvLine(today: unknown, avg7: number | null, settings: any)
 /** Son 3 sohbet; aynı soru yeniden sorulursa eski yanıtı çıkarılır ki model onu kopyalamasın. */
 export function coachChatMemory(history: unknown, question: string): any[] {
   const key = (q: unknown) => String(q ?? "").trim().toLocaleLowerCase("tr");
-  return (Array.isArray(history) ? history : []).slice(-3).filter((h: any) => key(h?.q) !== key(question));
+  return (Array.isArray(history) ? history : []).slice(-3).filter((h: any) => key(h?.q) !== key(question))
+    .map((h: any) => ({ q: String(h?.q || "").slice(0, 300), a: String(h?.a || "").slice(0, 500) }));
 }
 
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);

@@ -15,6 +15,7 @@ import {
   ageConflicts,
   AI_CONSENT_REQUIRED_MESSAGE,
   aiAllowedForTier,
+  hasAiConsent,
   isAiOff,
 } from "../_shared/ai-client.ts";
 import { buildSurveyPromptNote, coachChatMemory, coachChatStyle, coachHrvLine, type GoalFeature } from "../_shared/goal-templates.ts";
@@ -206,7 +207,7 @@ function computeMenstrualPhaseContext(cycles: any[], settings: any, refDateStr: 
     isLuteal,
     latest_start: latestStart,
     days_until_next: avgCycleLen - cycleDay + 1,
-    prompt_note: `Döngü Günü: ${cycleDay}/${avgCycleLen} (${phaseLabel}${isLuteal ? " — luteal fazda vücut ısısı +0.3/+0.5°C ve RHR +2-4 bpm fizyolojik olarak yükselebilir, bunu hastalık değil normal döngü tepkisi olarak değerlendir" : ""})`,
+    prompt_note: `Döngü evresi: ${phaseLabel}${isLuteal ? " — luteal fazda vücut ısısı +0.3/+0.5°C ve RHR +2-4 bpm fizyolojik olarak yükselebilir, bunu hastalık değil normal döngü tepkisi olarak değerlendir" : ""}`,
   };
 }
 
@@ -214,18 +215,12 @@ function computeMenstrualPhaseContext(cycles: any[], settings: any, refDateStr: 
 function buildAthletePromptContext(settings: any, cycleCtx?: any, feature?: GoalFeature): string {
   const focusMap: Record<string, string> = {
     sport: "Spor & Performans (antrenman yükü, kondisyon ve toparlanma optimizasyonu)",
-    health: "Sağlık & Toparlanma (uyku, bağışıklık, stres ve koruyucu sağlık)",
+    health: "Sağlık & Toparlanma (uyku, kişisel ölçümler ve stres)",
     daily: "Günlük Yaşam & Form (adım, yürüyüş, hareketlilik, uyku ve sade yaşam önerileri — ağır spor jargonundan kaçın)",
   };
   const focusDesc = focusMap[String(settings?.focus_mode || "sport")] || focusMap.sport;
-  const genderMap: Record<string, string> = { female: "Kadın", male: "Erkek", other: "Diğer", unspecified: "Belirtilmedi" };
-  const gLabel = genderMap[String(settings?.gender || "unspecified")] || "Belirtilmedi";
   const parts = [
-    `Cinsiyet: ${gLabel}`,
-    settings?.height_cm ? `Boy: ${settings.height_cm} cm` : null,
-    settings?.weight_kg ? `Kilo: ${settings.weight_kg} kg` : null,
     `Kullanıcı Odağı: ${focusDesc}`,
-    settings?.device_model ? `Saat: ${settings.device_model}` : null,
     cycleCtx?.prompt_note || null,
     buildSurveyPromptNote(settings, feature) || null,
   ].filter(Boolean);
@@ -280,8 +275,8 @@ async function triageAppFeedback(supabase: any, id: string, text: string, userId
     ? { status: "nonsense", kind: null, feasible: null, ai_summary: null, ai_reason: rule.reason, classified_by: "rule" }
     : null;
   if (!patch) {
-    const consent = userId ? (await getAiAccess(supabase, userId)).consent : null;
-    const res = await callAiJson(withPlanTier(resolveUserAiConfig(null), "pro", consent), {
+    const profile = userId ? (await getAiAccess(supabase, userId)).profile : {};
+    const res = await callAiJson(withPlanTier(resolveUserAiConfig(null), "pro", profile), {
       prompt: buildFeedbackPrompt(text),
       temperature: 0,
       maxOutputTokens: 300,
@@ -2011,13 +2006,13 @@ function detectRedFlags(bio: any, settings: any, cycleCtx?: any) {
 
 // v194 — YZ çağrısında etkin plan ve v594 — yapay zekâ izni. İzin geri alınınca bir sonraki çağrıda geçerli olsun diye
 // önbelleğe alınmaz. Temel pakette ortak havuz da kişisel anahtar da kullanılmaz (`_shared/ai-client.ts` merkezi kuralı).
-async function getAiAccess(supabase: any, userId: string): Promise<{ tier: "free" | "plus" | "pro"; consent: boolean | null }> {
+async function getAiAccess(supabase: any, userId: string): Promise<{ tier: "free" | "plus" | "pro"; profile: any }> {
   const { data } = await supabase
     .from("athlete_settings")
-    .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent")
+    .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, deletion_requested_at")
     .eq("user_id", userId)
     .maybeSingle();
-  return { tier: resolveEffectiveTier(data, userId), consent: data?.ai_consent ?? null };
+  return { tier: resolveEffectiveTier(data, userId), profile: data };
 }
 
 async function callUserAiJson(
@@ -2033,13 +2028,14 @@ async function callUserAiJson(
     files?: { mimeType: string; dataBase64: string; filename?: string }[];
     preferPdfModels?: boolean;
     feature?: string;
+    userQuestion?: string;
   }
 ): Promise<AiJsonResult> {
   const access = await getAiAccess(supabase, userId);
   const aiConfig = withPlanTier(
     integrationOrConfig.aiConfig || resolveUserAiConfig(integrationOrConfig.integration),
     access.tier,
-    access.consent
+    access.profile
   );
   const prevErr =
     integrationOrConfig.prevAiError !== undefined
@@ -2047,6 +2043,7 @@ async function callUserAiJson(
       : integrationOrConfig.integration?.ai_last_error || null;
   const res = await callAiJson(aiConfig, {
     prompt: promptText,
+    userQuestion: opts?.userQuestion,
     temperature: opts?.temperature ?? 0.25,
     maxOutputTokens: opts?.maxOutputTokens ?? 1100,
     timeoutMs: opts?.timeoutMs ?? 25000,
@@ -2054,7 +2051,7 @@ async function callUserAiJson(
     files: opts?.files,
     preferPdfModels: opts?.preferPdfModels,
     usage: { userId, feature: opts?.feature || "coach_other" },
-  });
+  }, supabase);
   await recordPersonalAiStatus(supabase, userId, prevErr, res);
   return res;
 }
@@ -4787,9 +4784,9 @@ async function analyzeAndNotifyWorkout(
     : "bilinmiyor";
   const firstName = formatAthleteFirstName(displayName);
 
-  const prompt = `${firstName ? `Sporcu Adı: ${firstName}. Antrenmanı sporcunun` : "Antrenmanı sporcunun"} ilk bakışta anlayacağı sade, samimi, net bir Türkçe ile analiz et (jargon kullanma${firstName ? `; ${firstName} adını en fazla bir kez kullan` : ""}).
+  const prompt = `Antrenmanı sporcunun ilk bakışta anlayacağı sade, samimi, net bir Türkçe ile analiz et (jargon kullanma).
 ${athleteCtx ? `Profil Bağlamı: ${athleteCtx}` : ""}
-Aktivite: ${latest.activity_name} (${latest.activity_type}), süre ${durMin} dk, mesafe ${distKm} km, kalori ${latest.calories ?? "--"} kcal, ort nabız ${latest.avg_hr ?? "--"} atım/dk, maks nabız ${latest.max_hr ?? "--"} atım/dk, nabız bölgeleri (${zonesTxt}), dayanıklılık etkisi ${latest.aerobic_te ?? "-"}, güç etkisi ${latest.anaerobic_te ?? "-"}, yük ${latest.training_load ?? "-"}.
+Aktivite türü: ${latest.activity_type}, süre ${durMin} dk, mesafe ${distKm} km, kalori ${latest.calories ?? "--"} kcal, ort nabız ${latest.avg_hr ?? "--"} atım/dk, maks nabız ${latest.max_hr ?? "--"} atım/dk, nabız bölgeleri (${zonesTxt}), dayanıklılık etkisi ${latest.aerobic_te ?? "-"}, güç etkisi ${latest.anaerobic_te ?? "-"}, yük ${latest.training_load ?? "-"}.
 Önceki kıyas: ${comparison.verdict || "Yok"}
 Kurallar:
 - "summary" alanı bildirimde gösterilecek; en fazla 1-2 kısa, vurucu kondisyon cümlesi yaz.
@@ -4812,7 +4809,7 @@ JSON döndür: {"summary":"1-2 kısa vurucu kondisyon cümlesi","highlight":"En 
     );
     if (aiRes.ok && aiRes.data) {
       aiParsed = aiRes.data;
-    } else if (strictPersonalError && workoutAiConfig.isPersonal) {
+    } else if (strictPersonalError && workoutAiConfig.isPersonal && !isAiOff(aiRes.errorCode)) {
       throw Object.assign(
         new Error(aiRes.errorMessage || "Kişisel YZ anahtarınız yanıt vermedi."),
         { code: "PERSONAL_AI_ERROR", httpStatus: 502 }
@@ -5143,15 +5140,14 @@ async function runDailyAnalysisForUser(
     const shortNight = Math.max(sleepGoalMin, Number(deepContext.sleep_7d_avg_h || 0) * 60) - sleepMin >= 60;
     const hourMin = (m: number) => `${Math.floor(m / 60)} sa ${m % 60} dk`;
 
-    const byTxt = activeSettings?.birth_year ? ` (${activeSettings.birth_year} doğumlu)` : "";
-    const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `kullanıcının${byTxt}`} kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+    const prompt = `Sen kullanıcının kişisel sağlık ve antrenman koçusun. Sade, teknik terimsiz, samimi Türkçe yaz.
 Profil & Bağlam: ${athletePromptCtx}.
 Bugün (${ist.dateStr}): Hazırlık ${readiness}/100, Maks Enerji ${bio.body_battery_max ?? "--"}/100, Uyku ${bio.sleep_score ?? "--"}/100 (süresi ${hourMin(sleepMin)}, hedefi ${hourMin(sleepGoalMin)}), Dinlenik Nabız ${bio.rhr ?? "--"} atım/dk.${shortNight ? " Dün gece kısa uyudu: hiçbir alanda uykuyu övme, uykuyu olumlu bir neden olarak yazma. Olumlu neden gerekiyorsa hazırlık, HRV, nabız ya da enerjiyi kullan. Planın türünü ve süresini yine hazırlık kuralına göre seç." : ""}
 ${coachHrvLine(bio.hrv_nightly_avg ?? null, hrv7Avg, activeSettings)}.
 Derin Bağlam: ${JSON.stringify(deepContext)}.
 ${MUSCLE_PROMPT_RULE}
 Son antrenmanlar: ${JSON.stringify(recentWorkoutsForPlan(ctxActs || [], ist.dateStr))}. Haftalık aktif hedef: ${Number(activeSettings?.goals?.active_week_min) || 150} dk.
-${eveningWeather ? `Akşam hava penceresi (${eveningWeather.city}): ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.` : "Konum ve hava bilinmiyor: şehir, sıcaklık, hava kalitesi ya da kıyafet yazma."}
+${eveningWeather ? `Akşam hava penceresi: ${eveningWeather.temp_c}°C, Hava Kalitesi ${eveningWeather.aqi_max} (${eveningWeather.dial_level}), gün batımı ${eveningWeather.sunset}, kıyafet: ${eveningWeather.clothing_advice}.` : "Konum ve hava bilinmiyor: şehir, sıcaklık, hava kalitesi ya da kıyafet yazma."}
 Uyarılar: ${JSON.stringify(redFlags)}.
 Kurallar (v388 — sabah raporu tek bakışta okunmalı): headline en fazla 60 karakter ve bugünün kararını söylesin. morning_coach_note en fazla 2 cümle, nedenini anlatsın. strength_prescription ve evening_walk_plan en fazla 2'şer cümle; kişinin son antrenmanlarına dayan, veride olmayan ağırlık, saat veya program uydurma. actions: bugün yapılacak en fazla 3 madde, her biri en fazla 70 karakter, emir kipinde. Aynı kökten gelen uyarıları (nabız, HRV, solunum, uyku stresi) tek sorun olarak ele al, tek tek sayma.
 plan: bugünün tek ana hedefi. kind şunlardan biri: rest, easy (hafif antrenman), walk, run, bike, swim, strength, yoga, row. Kişinin sevdiği ve son haftalarda yaptığı türlerden seç; dün yapılan ağır antrenmanı bugün tekrarlama. Hazırlık 55'in altındaysa ya da ciddi uyarı varsa rest; 55–69 arasında easy, walk ya da yoga ve en fazla 20 dakika. minutes: 10–60, 5'in katı, son antrenmanlarının alışılmış süresine yakın ve rahat ulaşılabilir; rest için 0. why: neden bugün bunun seçildiğini kişinin verisine dayanarak söyleyen tek cümle, en fazla 90 karakter, dakika yazma, suçlama ya da baskı yok. Diğer alanlar planla çelişmesin.
@@ -5441,8 +5437,8 @@ async function generateWeeklyStrategyForUser(
 
   const firstName = formatAthleteFirstName(settings?.display_name);
   const athleteCtx = buildAthletePromptContext(settings, undefined, "weekly");
-  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (${firstName ? `${firstName} için ` : ""}sade, samimi Türkçe, teknik terimsiz${firstName ? `; uygun yerde ${firstName} diye hitap et` : ""}). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}${loc.active_city ? `Konum: ${loc.active_city}. ` : ""}${coachHrvLine(undefined, hrvCur || null, settings)}. Haftalık ortalamalar: Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
-${forecast7d.length ? `7 günlük hava tahmini: ${JSON.stringify(forecast7d)}.` : "Konum ve hava bilinmiyor: şehir ya da hava yazma."}
+  const prompt = `Haftalık sporcu yönetici strateji kokpiti üret (sade, samimi Türkçe, teknik terimsiz). ${athleteCtx ? `Profil: ${athleteCtx}. ` : ""}${coachHrvLine(undefined, hrvCur || null, settings)}. Haftalık ortalamalar: Dinlenik Nabız ${rhrCur} atım/dk, Hazırlık ${readyCur}/100, Mesafe ${totalKm} km, Kuvvet seansı ${strengthActs.length} (${realStrengthVolume} kg).
+${forecast7d.length ? `7 günlük hava tahmini: ${JSON.stringify(forecast7d.map((f: any) => ({ day: f.day, temp_min: f.temp_min, temp_max: f.temp_max, precip_prob: f.precip_prob, wind_kmh: f.wind_kmh, summary: f.summary })))}.` : "Konum ve hava bilinmiyor: şehir ya da hava yazma."}
 JSON döndür: {"ai_executive_summary": "...", "weekly_schedule": [{"day":"Pazartesi","focus":"...","plan":"...","intensity":"..."}]}`;
 
   const weeklyAiRes = await callUserAiJson(
@@ -5661,7 +5657,7 @@ async function generateMonthlyCeoReportForUser(
   const fallbackTrajectory = improvingCount > decliningCount ? "Yükselişte" : decliningCount > improvingCount ? "Dikkat Gerektiriyor" : "Dengede";
 
   const firstName = formatAthleteFirstName(settings?.display_name);
-  const prompt = `Sen ${firstName ? `${firstName} adlı sporcunun` : "bu sporcunun"} kişisel Performans CEO danışmanısın. Bir CEO şirketinin aylık bilançosunu nasıl incelerse son 30 günü önceki 30 günle kıyaslayıp sade, samimi, jargonsuz Türkçe yönetici brifingi ver${firstName ? ` (uygun yerlerde ${firstName} diye hitap edebilirsin)` : ""}.
+  const prompt = `Sen sporcunun kişisel Performans CEO danışmanısın. Bir CEO şirketinin aylık bilançosunu nasıl incelerse son 30 günü önceki 30 günle kıyaslayıp sade, samimi, jargonsuz Türkçe yönetici brifingi ver.
 Son 30 gün KPI'ları: ${JSON.stringify(kpis)}
 Aydan Aya (MoM) değişimler: ${JSON.stringify(momDeltas)}
 JSON döndür (başka metin ekleme):
@@ -6891,7 +6887,7 @@ Deno.serve(async (req: Request) => {
         has_personal_garmin_key: Boolean(integration?.garmin_api_key),
         garmin_key_hint: maskKeyHint(integration?.garmin_api_key) || (integration?.use_owner_default && Deno.env.get("GARMIN_API_KEY") ? "Sistem Sahibi Kasası Aktif" : null),
         has_gemini_key: aiAllowedForTier(effectiveTier) && Boolean(aiConfig.isPersonal || (aiConfig.allowSystemGemini && Deno.env.get("GEMINI_API_KEY"))),
-        ai_allowed: aiAllowedForTier(effectiveTier) && settings?.ai_consent !== false,
+        ai_allowed: aiAllowedForTier(effectiveTier) && hasAiConsent(settings),
         has_personal_gemini_key: Boolean(aiConfig.isPersonal && aiConfig.provider === "gemini"),
         gemini_key_hint: aiConfig.provider === "gemini" ? maskKeyHint(aiConfig.apiKey) : null,
         ai_provider: aiConfig.provider,
@@ -8212,8 +8208,9 @@ Deno.serve(async (req: Request) => {
       // v194 — Temel pakette YZ notu yok; kural tabanlı not gösterilir (ortak havuz / kişisel anahtar kullanılmaz).
       let noteSource: "ai" | "rules" = "rules";
       if (B.length + A.length > 0 && aiAllowedForTier(effectiveTier) && (aiConfig.isPersonal || (await checkAiQuota(supabase, userId, "ageYearReport", 3)))) {
-        const prompt = `Sen ${firstName ? `${firstName} adlı kullanıcının` : "kullanıcının"} sıcak, samimi ve abartısız Türkçe konuşan sağlık ve performans koçusun. Kullanıcı ${newAge} yaşına girdi. Aşağıda ${prevAge} yaşındaki yılına ait (${periodStart} – ${periodEnd}) gerçek özet verileri var. Veri yalnızca uygulamayı kullandığı günleri kapsar (${stats.data_days} gün).
-Veriler: ${JSON.stringify(stats)}
+        const { data_from, data_to, longest_activity, ...yearSummary } = stats;
+        const prompt = `Sen kullanıcının sıcak, samimi ve abartısız Türkçe konuşan sağlık ve performans koçusun. Veriler geçen yaşında uygulamayı kullandığı günleri kapsar.
+Veriler: ${JSON.stringify({ ...yearSummary, longest_km: longest_activity?.km })}
 Görev: 3-4 cümlelik kişisel bir "yeni yaşın için" notu yaz. Gerçek rakamlardan en fazla 2-3 tanesine değin, gelişen bir şeyi takdir et, yeni yaş için tek bir somut ve uygulanabilir hedef öner. Tıbbi teşhis koyma, burç/astroloji yorumu yapma, emoji kullanma.
 JSON döndür (başka metin ekleme): {"note":"..."}`;
         const aiRes = await callUserAiJson(
@@ -8271,7 +8268,7 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       if (!hasPlanTier(effectiveTier, "pro")) {
         return upgradeRequiredResp(reply, "pro", "AI Performans Koçu Sohbeti");
       }
-      if (settings?.ai_consent === false) {
+      if (!hasAiConsent(settings)) {
         return reply({ ok: false, code: "AI_CONSENT_REQUIRED", error: AI_CONSENT_REQUIRED_MESSAGE }, 403);
       }
       const question = String(body.question || "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 800);
@@ -8302,18 +8299,16 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
       const nextRot = deepContext.recommended_rotation;
       const prevHistory = Array.isArray(settings?.weather_cache?.coach_history) ? settings.weather_cache.coach_history.slice(-3) : [];
       const recentActSummaries = (recentActs || []).slice(0, 6).map((a: any) => ({
-        name: a.activity_name,
         type: a.activity_type,
         min: Math.round((a.duration_seconds || 0) / 60),
         km: a.distance_meters ? Number((a.distance_meters / 1000).toFixed(2)) : 0,
         avg_hr: a.avg_hr,
         load: a.training_load,
-        start: a.start_time_local,
+        day: a.start_time_local ? toIstanbulDateStr(a.start_time_local) : null,
       }));
       const rawEw = (knownCity(settings) && todayBio.evening_weather) || {};
       const compactWeather = rawEw.city || rawEw.temp_c != null
         ? {
-            city: rawEw.city,
             temp_c: rawEw.temp_c,
             aqi_max: rawEw.aqi_max,
             dial_level: rawEw.dial_level,
@@ -8322,7 +8317,6 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
           }
         : {};
 
-      const firstName = formatAthleteFirstName(settings?.display_name);
       const { data: coachCycles } = settings?.gender === "female"
         ? await supabase
             .from("menstrual_cycles")
@@ -8333,9 +8327,8 @@ JSON döndür (başka metin ekleme): {"note":"..."}`;
         : { data: [] };
       const coachCycleCtx = computeMenstrualPhaseContext(coachCycles || [], settings, ist.dateStr);
       const athletePromptCtx = buildAthletePromptContext(settings, coachCycleCtx, "chat");
-      const byTxt = settings?.birth_year ? ` (${settings.birth_year} doğumlu)` : "";
       const chatStyle = coachChatStyle(settings);
-      const prompt = `Sen ${firstName ? `${firstName}${byTxt} adlı sporcunun` : `sporcunun${byTxt}`} baş performans koçusun. ${chatStyle.voice} Türkçe yanıt ver${firstName ? ` (uygun yerde ${firstName} diye sıcak bir şekilde hitap et)` : ""}.
+      const prompt = `Sen sporcunun baş performans koçusun. ${chatStyle.voice} Türkçe yanıt ver.
 Profil & Bağlam: ${athletePromptCtx}
 Bugün (${todayBio.log_date || ist.dateStr}): Hazırlık ${todayBio.readiness_score ?? "--"}/100, Dinlenik Nabız ${todayBio.rhr ?? "--"} atım/dk, Uyku ${todayBio.sleep_score ?? "--"}/100, En Yüksek Enerji ${todayBio.body_battery_max ?? "--"}/100.
 ${coachHrvLine(todayBio.hrv_nightly_avg ?? null, avgHrv, settings)}.
@@ -8353,7 +8346,7 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         userId,
         { aiConfig, prevAiError: integration?.ai_last_error || null },
         prompt,
-        { temperature: 0.25, maxOutputTokens: 1100, feature: "coach_chat" }
+        { temperature: 0.25, maxOutputTokens: 1100, feature: "coach_chat", userQuestion: question }
       );
       const aiAnswer = coachAiRes.ok ? coachAiRes.data : null;
       const ansText = aiAnswer?.answer || aiAnswer?.yanit || aiAnswer?.response;
@@ -8375,20 +8368,21 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         items.push("Rahat tempo yürüyüş (Zone 2)");
         if (ew) items.push(`Gün batımı: ${ew.sunset || "17:40"}`);
       } else {
-        fallbackAnswer += `Değerlerin dengeli (HRV ${avgHrvText} / ${avgRhr} atım/dk nabız).`;
+        fallbackAnswer += `Son kayıtların dinlenik nabız ortalaması ${avgRhr} atım/dk.`;
         if (nextRot) items.push(`Sıradaki kuvvet bölgen: ${nextRot.title}`);
         items.push(deepContext.sleep_7d_debt_h >= 2 ? "Bu gece uyku borcunu kapatmak için erken uyu" : "Antrenman sonrası su alımını koru");
       }
 
       // Bölge önerisi yalnız kuraldan gelir; YZ başka bölge ya da öneri yokken bölge yazarsa düğme çıkmaz.
-      const validRot = nextRot && aiAnswer?.suggested_rotation === nextRot.id ? nextRot.id : null;
+      const validRot = nextRot && (coachAiRes.localContext || aiAnswer?.suggested_rotation === nextRot.id) ? nextRot.id : null;
       if (!ansText && coachAiRes.debug.length) {
         console.warn("askCoach AI fallback:", coachAiRes.debug.join(" | "));
       }
       const coachReply = ansText
         ? {
             answer: ansText,
-            action_items: Array.isArray(aiAnswer.action_items) ? aiAnswer.action_items : items,
+            local_summary: coachAiRes.localContext ? fallbackAnswer : null,
+            action_items: !coachAiRes.localContext && Array.isArray(aiAnswer.action_items) ? aiAnswer.action_items : items,
             suggested_rotation: validRot,
             model_used: coachAiRes.modelUsed || "models/gemini-3.6-flash",
             source: coachAiRes.modelUsed || "models/gemini-3.6-flash",
@@ -8999,9 +8993,9 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
       const rhr14 = rhrVals.length ? Math.round(rhrVals.reduce((a: number, b: number) => a + b, 0) / rhrVals.length) : null;
       const hrvVals = bioList.map((b: any) => Number(b.hrv_nightly_avg)).filter((v: number) => Number.isFinite(v) && v > 0);
       const hrv14 = hrvVals.length ? Math.round(hrvVals.reduce((a: number, b: number) => a + b, 0) / hrvVals.length) : null;
+      const hoursBefore = (time: string) => Math.round((recMs - Date.parse(time)) / 3600000);
       const ctx = {
         ekg: {
-          zaman: ecg.recorded_at,
           ritim: ecg.classification,
           ortalama_nabiz: ecg.avg_hr,
           belirtiler: ecg.symptoms || null,
@@ -9022,13 +9016,13 @@ JSON döndür (başka metin ekleme): {"answer":"Kullanıcının gerçek rakamlar
         son14g_ortalama: { dinlenik_nabiz: rhr14, hrv: hrv14 },
         son48s_antrenman: (acts || []).map((a: any) => ({
           tur: a.activity_type,
-          baslangic: a.start_time_local,
+          kac_saat_once: hoursBefore(a.start_time_local),
           dk: a.duration_seconds != null ? Math.round(Number(a.duration_seconds) / 60) : null,
           ort_nabiz: a.avg_hr,
           yuk: a.training_load,
         })),
-        son7g_tansiyon: (bps || []).map((b: any) => ({ zaman: b.measured_at, deger: `${b.systolic}/${b.diastolic}`, nabiz: b.pulse_bpm })),
-        onceki_ekg: (prevEcgs || []).map((e: any) => ({ zaman: e.recorded_at, ritim: e.classification, ortalama_nabiz: e.avg_hr })),
+        son7g_tansiyon: (bps || []).map((b: any) => ({ kac_saat_once: hoursBefore(b.measured_at), deger: `${b.systolic}/${b.diastolic}`, nabiz: b.pulse_bpm })),
+        onceki_ekg: (prevEcgs || []).map((e: any) => ({ kac_saat_once: hoursBefore(e.recorded_at), ritim: e.classification, ortalama_nabiz: e.avg_hr })),
       };
 
       const prompt = `Bir sağlık ve spor uygulamasında, kullanıcının saat EKG kaydı için kısa bir kişisel yorum yazıyorsun.
@@ -9050,6 +9044,16 @@ JSON döndür (başka metin ekleme): {"comment":"..."}`;
         { temperature: 0.3, maxOutputTokens: 800, feature: "ecg_comment" }
       );
       let comment = typeof ecgAiRes.data?.comment === "string" ? ecgAiRes.data.comment.trim() : "";
+      if (ecgAiRes.localContext) {
+        const rate = Number(ecg.avg_hr);
+        const resting = Number(sameDay?.rhr || rhr14);
+        const comparison = rate > 0 && resting > 0
+          ? `EKG ortalaması ${rate} atım/dk, ${sameDay?.rhr ? "o günün dinlenik nabzı" : "son 14 günün dinlenik nabız ortalaması"} ${resting} atım/dk.`
+          : "Karşılaştırma için yeterli nabız kaydı yok.";
+        const note = ecg.classification === "afib" ? " Bu kaydı hekiminle paylaş." :
+          ecg.classification === "inconclusive" ? " Kayıt sınıflandırılamadı. Dinlenirken tekrar ölçebilirsin." : "";
+        return reply({ ok: true, comment: `Pulvenia karşılaştırması · ${comparison}${note}`, cached: false });
+      }
       if (!ecgAiRes.ok || !comment) {
         if (ecgAiRes.debug.length) console.warn("ecgComment AI:", ecgAiRes.debug.join(" | "));
         if (aiConfig.isPersonal || isAiOff(ecgAiRes.errorCode)) {
@@ -9245,7 +9249,7 @@ Yalnızca JSON döndür: {"app":"samsung","device_type":"watch","readings":[{"da
       }
 
       const ecgPrompt = `Sen Samsung Health Monitor, Apple Watch veya klinik 1-kanallı EKG PDF/ekran görüntüsünden yapılandırılmış veri çıkaran bir ayrıştırıcısın.
-Belgeden yalnızca gerçekten yazan şu alanları çıkar:
+Yalnızca belgede açıkça yazan alanları aktar. EKG dalgasını yorumlama. Sınıflandırma yazmıyorsa null döndür.
 - recorded_at: Ölçüm tarihi ve saati varsa ISO 8601 formatında (+03:00 Türkiye saatiyle, örn "2026-12-08T14:22:00+03:00"), yoksa null.
 - classification: "sinus_rhythm" (Sinüs Ritmi / Normal), "afib" (Atriyal Fibrilasyon / AFib), "high_hr" (Yüksek Nabız / Taşikardi), "low_hr" (Düşük Nabız / Bradikardi), "inconclusive" (Sonuçsuz / Belirsiz) veya "poor_recording" (Zayıf Kayıt).
 - avg_hr: Ortalama kalp hızı (bpm tam sayı), yoksa null.
@@ -9255,7 +9259,7 @@ Belgeden yalnızca gerçekten yazan şu alanları çıkar:
 - qtc_ms: QTc aralığı (ms tam sayı), yoksa null.
 - device: Kaydı yapan cihaz adı (örn "Galaxy Watch Ultra"), yoksa null.
 - duration_s: Kayıt süresi saniye (başlangıç ve bitiş saati varsa farkı, örn 30), yoksa null.
-- ai_summary: EKG sonucunu tıbbi teşhis koymadan 1-2 cümlelik sade Türkçe ile özetle.
+- ai_summary: Yalnızca belgede açıkça yazan cihaz sonucunu sade Türkçe ile aktar. Dalga şeklinden tanı veya sınıf çıkarma. Belgede sonuç yoksa ai_summary ve classification için null döndür.
 
 Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi döndür.`;
 
@@ -9427,6 +9431,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
         allowSystemGemini: aiConfig.allowSystemGemini,
         isPersonal: true,
         planTier: effectiveTier,
+        aiConsent: hasAiConsent(settings),
       }, userId);
       if (!testRes.ok) {
         return reply({
@@ -9504,6 +9509,7 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
           allowSystemGemini: aiConfig.allowSystemGemini,
           isPersonal: true,
           planTier: effectiveTier,
+          aiConsent: hasAiConsent(settings),
         }, userId);
         if (!testRes.ok) {
           return reply({
@@ -9601,6 +9607,13 @@ Bulamadığın alanları uydurma, null döndür. Yalnızca geçerli JSON nesnesi
       const rawBpRecs = !bpAllowed ? [] : Array.isArray(body.blood_pressure_records) ? body.blood_pressure_records.slice(0, 500) : [];
       const rawMenstrual = accessoryOnly ? [] : Array.isArray(body.menstrual_dates) ? body.menstrual_dates.slice(0, 20) : [];
       const sourceApp = typeof body.source_app === "string" ? body.source_app.trim().slice(0, 120) : "Health Connect";
+
+      // Birleşik kayıtlar, kalibrasyonlar ve bunlardan türetilen tüm özetler için kalıcı koruma.
+      // İlk yazmadan önce tamamlanmalı. Bağlantıyı kesmek geçmişin kaynağını değiştirmez.
+      if (rawDays.length || rawActs.length || rawBodyRecs.length || rawBpRecs.length || rawMenstrual.length) {
+        const { error: protectError } = await supabase.from("ai_context_without_hc").delete().eq("user_id", userId);
+        if (protectError) return reply({ ok: false, error: "Veri koruması doğrulanamadı. Eşitlemeyi tekrar dene." }, 503);
+      }
 
       const { data: cyclesForHc } = settings?.gender === "female"
         ? await supabase

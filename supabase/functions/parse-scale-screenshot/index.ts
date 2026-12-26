@@ -58,7 +58,7 @@ Yalnızca şu JSON şemasına birebir uyan geçerli JSON nesnesi döndür:
   "protein_pct": number | null
 }`;
 
-const BODY_ANALYSIS_PROMPT = `Sen kanıta dayalı spor fizyolojisi ve vücut kompozisyonu koçusun. Kullanıcının boy, kilo ve akıllı tartı (Honor Scale 2) verilerini analiz et.
+const BODY_ANALYSIS_PROMPT = `Sen kanıta dayalı spor fizyolojisi ve vücut kompozisyonu koçusun. Kullanıcının boy, kilo ve akıllı tartı verilerini analiz et.
 Kurallar:
 - Türkçe, samimi ama net ve tıbbi abartıdan uzak konuş.
 - Boy (mevcutsa), kilo, VKİ, yağ oranı, iskelet kas kütlesi, yağsız kütle, viseral yağ, su, protein, kemik minerali, BMR ve önceki ölçüme göre değişimi birlikte değerlendir.
@@ -68,7 +68,7 @@ Kurallar:
   "title": "⚖️ Vücut Analizi · 76,9 kg (VKİ 24,0)",
   "summary": "2-3 cümlelik net genel değerlendirme (bildirim önizlemesinde de görünecek).",
   "highlights": ["3-4 kısa madde (güçlü yönler ve dikkat edilmesi gerekenler)"],
-  "actions": ["2-3 somut, uygulanabilir beslenme/hidrasyon/antrenman önerisi"]
+  "actions": ["2-3 somut ölçüm takibi ve günlük rutin önerisi"]
 }`;
 
 const OWNER_UUID = "c4953941-0b4f-42b1-b18c-a3c8693aa32f";
@@ -177,14 +177,14 @@ async function resolveScaleAiConfig(
     supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),
     supabase
       .from("athlete_settings")
-      .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent")
+      .select("role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, deletion_requested_at")
       .eq("user_id", userId)
       .maybeSingle(),
   ]);
   const userInt = Array.isArray(data) ? data[0] : data;
   return {
     // v194 — Merkezi paket kuralı: Temel pakette YZ (ortak havuz / kişisel anahtar) çağrılmaz.
-    aiConfig: withPlanTier(resolveUserAiConfig(userInt), resolveEffectiveTier(planRow, userId), planRow?.ai_consent),
+    aiConfig: withPlanTier(resolveUserAiConfig(userInt), resolveEffectiveTier(planRow, userId), planRow),
     prevAiError: userInt?.ai_last_error || null,
   };
 }
@@ -248,7 +248,7 @@ function buildSmartBodyAnalysis(context: any) {
   const title = `⚖️ Vücut Analizi · ${w != null ? `${fmtNumTr(w, 1)} kg` : ""}${bmi != null ? ` (VKİ ${fmtNumTr(bmi, 1)})` : ""}`.trim();
 
   const bmiBand =
-    bmi == null ? "" : bmi < 18.5 ? "zayıf" : bmi < 25 ? "sağlıklı" : bmi < 30 ? "hafif kilolu" : "yüksek";
+    bmi == null ? "" : bmi < 18.5 ? "düşük" : bmi < 25 ? "orta" : bmi < 30 ? "yüksek" : "çok yüksek";
   const heightPhrase = prof.height_cm ? `Yaklaşık ${prof.height_cm} cm boy için ` : "";
   const weightPhrase = w != null ? `${fmtNumTr(w, 1)} kg ağırlık ve ${bmi != null ? `${fmtNumTr(bmi, 1)} VKİ` : ""} ` : "";
   const prevDiff = w != null && p?.weight_kg != null ? Number((w - p.weight_kg).toFixed(1)) : null;
@@ -269,7 +269,7 @@ function buildSmartBodyAnalysis(context: any) {
     );
   }
   if (fat != null || visceral != null) {
-    const visStatus = visceral == null ? "" : visceral <= 9 ? "sağlıklı" : visceral <= 14 ? "sınırda yüksek" : "yüksek";
+    const visStatus = visceral == null ? "" : visceral <= 9 ? "alt aralık" : visceral <= 14 ? "sınırda yüksek" : "yüksek";
     highlights.push(
       `Yağ Profili: ${fat != null ? `Vücut yağı %${fmtNumTr(fat, 1)}` : ""}${visceral != null ? `${fat != null ? " · " : ""}Viseral yağ ${fmtNumTr(visceral, 1)} (${visStatus})` : ""}.`
     );
@@ -282,16 +282,15 @@ function buildSmartBodyAnalysis(context: any) {
 
   const actions: string[] = [];
   if (water != null && water < 50) {
-    actions.push(`Vücut su oranı (%${fmtNumTr(water, 1)}) hedefin (%50–65) biraz altında; gün içine yayılmış şekilde 2,5–3 litre su tüketmeye odaklan.`);
+    actions.push(`Vücut su oranı (%${fmtNumTr(water, 1)}) tartının tahminidir. Benzer koşullardaki kayıtlarla karşılaştır. Sıvı ihtiyacını tek ölçümden belirleme.`);
   } else {
     actions.push("Tartı ölçümlerini tutarlılık için sabah aç karnına ve benzer saatlerde yap.");
   }
   if (visceral != null && visceral > 9) {
-    actions.push("Viseral yağ seviyesini aşağı çekmek için haftalık 2–3 Zone-2 aerobik koşu/bisiklet ve akşam saatlerinde rafine karbonhidratı sınırlamak etkili olur.");
+    actions.push("Tartının viseral yağ tahminini zaman içinde aynı cihazla takip edebilirsin.");
   }
   if (bmr != null) {
-    const proteinTarget = w != null ? Math.round(w * 1.5) : 110;
-    actions.push(`Kas kütlesini korumak ve BMR (${Math.round(bmr)} kcal/g) verimliliğini desteklemek için haftada 2–3 direnç antrenmanı ve günlük ~${proteinTarget} g kaliteli protein hedefle.`);
+    actions.push(`Bazal metabolizma tahminini (${Math.round(bmr)} kcal/gün) önceki ölçümlerinle karşılaştır. Beslenme hedefin için bir uzmana danış.`);
   }
 
   return { title, summary: summary.trim(), highlights, actions: actions.slice(0, 3) };
@@ -305,7 +304,7 @@ function enrichRecordForAi(rec: any) {
       ? Number((w * (1 - Number(rec.body_fat_pct) / 100)).toFixed(1))
       : null;
   return {
-    measured_at: rec.measured_at,
+    day: rec.measured_at ? toIstanbulDateStr(rec.measured_at) : null,
     weight_kg: w,
     bmi: rec.bmi != null ? Number(rec.bmi) : null,
     body_fat_pct: rec.body_fat_pct != null ? Number(rec.body_fat_pct) : null,
@@ -416,16 +415,16 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
   }
 
   const aiRes = await callAiJson(aiConfig, {
-    prompt: `${BODY_ANALYSIS_PROMPT}\n\nVERİ:\n${JSON.stringify(context)}`,
+    prompt: `${BODY_ANALYSIS_PROMPT}\n\nVERİ:\n${JSON.stringify({ ...context, profile: { height_cm: inferredHeightCm, age_decade: age ? Math.floor(age / 10) * 10 : null } })}`,
     temperature: 0.35,
     maxOutputTokens: 900,
     timeoutMs: 18000,
     totalDeadlineMs: 35000,
     usage: { userId: authUser.id, feature: "scale_analyze" },
-  });
+  }, supabase);
   await recordPersonalAiStatus(supabase, authUser.id, prevAiError, aiRes);
 
-  if (!aiRes.ok && aiConfig.isPersonal) {
+  if (!aiRes.ok && aiConfig.isPersonal && !aiRes.localContext) {
     return jsonResp(
       {
         ok: false,
@@ -437,7 +436,7 @@ async function handleAnalyzeBodyComposition(supabase: any, authUser: any, body: 
     );
   }
 
-  if (!aiRes.ok) {
+  if (!aiRes.ok && !aiRes.localContext) {
     console.warn("analyzeBodyComposition AI fallback:", aiRes.debug);
   }
 

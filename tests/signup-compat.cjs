@@ -30,6 +30,7 @@ const invite = async (name) => {
 };
 const used = async (code) => (await rest("/rest/v1/invite_codes?select=used_count&code=eq." + code))[0].used_count;
 const profile = async (id) => (await rest("/rest/v1/athlete_settings?select=adult_confirmed,ai_consent,device_brand,plan_tier&user_id=eq." + id))[0];
+const marked = async (id) => (await rest("/rest/v1/ai_context_without_hc?select=user_id&user_id=eq." + id)).length;
 const provider = async (id) => (await rest("/rest/v1/user_integrations?select=provider&user_id=eq." + id))[0].provider;
 
 // Yerel şablonda yalnız bağlantı var. Bağlantıdaki özet, e-posta ve 6 haneli koddan üretilir.
@@ -124,6 +125,25 @@ async function cleanup() {
     assert.equal(joined.status, 200);
     assert.deepEqual(await profile(joined.session.user.id), { adult_confirmed: true, ai_consent: false, device_brand: "other", plan_tier: "free" });
     assert.equal(await provider(joined.session.user.id), "health_connect");
+
+    // Kaynak koruması: her yeni hesap Health Connect'siz başlar, ilk aktarım işareti kalıcı siler.
+    const uid = joined.session.user.id, token = joined.session.access_token;
+    assert.equal(await marked(id), 1);
+    assert.equal(await marked(uid), 1);
+    // Aynı pakette eski üyenin boş izni açık sayılır, Pulvenia üyesi açıkça izin verene kadar kapalıdır.
+    const allowed = async (key) => { const res = await engine({ action: "getIntegrationStatus" }, key); return (res.integration || res).ai_allowed; };
+    const patch = (user, body) => rest("/rest/v1/athlete_settings?user_id=eq." + user, { method: "PATCH", body: JSON.stringify(body) });
+    const webToken = (await engine({ action: "loginUser", identifier: address("web"), password })).session.access_token;
+    for (const user of [id, uid]) await patch(user, { plan_tier: "pro", plan_expires_at: null });
+    assert.equal(await allowed(webToken), true);
+    assert.equal(await allowed(token), false);
+    await patch(uid, { ai_consent: true });
+    assert.equal(await allowed(token), true);
+    const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const synced = await engine({ action: "ingestHealthConnect", days: [{ date: day, steps: 1000 }] }, token);
+    assert.equal(synced.status, 200, JSON.stringify(synced));
+    assert.equal(await marked(uid), 0);
+    assert.equal(await marked(id), 1);
     console.log("signup-compat: davetli eski kayıt ve e-posta kodlu yeni kayıt aynı motorda geçti.");
   } finally {
     await browser.close();
