@@ -9,7 +9,7 @@ export function usedPulvenia(s: any): boolean {
 }
 
 /** garmin-coach-engine → resolveEffectiveTier ile aynı kural, sahip kimliği istisnası dışında. */
-function tier(s: any, now: number): "free" | "plus" | "pro" {
+export function tier(s: any, now: number): "free" | "plus" | "pro" {
   const live = (v: unknown) => !v || at(v) >= now;
   if (s.role === "admin" || at(s.trial_ends_at) > now) return "pro";
   const has = (t: string) => (s.plan_tier === t && live(s.plan_expires_at)) || (s.store_tier === t && live(s.store_expires_at));

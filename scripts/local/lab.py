@@ -44,6 +44,9 @@ def setup():
             if sql(f"select to_regclass('public.{table}') is null") == "t":
                 sql("begin;\n" + Path(f"supabase/migrations/{file}.sql").read_text() + "\ncommit;")
                 sql("notify pgrst, 'reload schema'")
+        if sql("select count(*) from information_schema.columns where table_name='app_feedback' and column_name='hq_status'") == "0":
+            sql(Path("supabase/migrations/20261230000001_feedback_hq_status.sql").read_text())
+            sql("notify pgrst, 'reload schema'")
         sql(daily)
         print("Yerel şema kurulu. Eksik demo günleri tamamlandı.")
         return

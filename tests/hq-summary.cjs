@@ -46,7 +46,7 @@ const client = {
   },
   auth: { admin: { listUsers: async () => ({ data: { users } }) } },
 };
-const src = shared + read("supabase/functions/hq-summary/index.ts").replace(/^import .*$/gm, "");
+const src = shared + read("supabase/functions/_shared/hq-common.ts").replace(/^export /gm, "") + read("supabase/functions/hq-summary/index.ts").replace(/^import .*$/gm, "");
 class FixedDate extends Date { static now() { return now; } }
 new Function("Deno", "createClient", "Date", "console", src)({ env: { get: (k) => env[k] }, serve: (f) => { handler = f; } }, () => client, FixedDate, { error() {} });
 
