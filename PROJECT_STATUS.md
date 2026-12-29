@@ -10,7 +10,7 @@
   - **Ayrım** — Pulvenia'yı en az bir kez açan hesaplar sayılır (`client_info.app`, `pulvenia_at`), inceleme hesabı sayılmaz. VitalArc'ı da kullanan üyenin yapay zekâ kullanımı ve geri bildirimi ayrılamaz.
   - **Test** — `tests/hq-summary.cjs`.
   - **Yayın sırası (her adım ayrı onay)** — (1) Supabase secret `HQ_SUMMARY_KEY` (en az 32 karakter), sahip girer. (2) `npm run release:edge -- --function hq-summary`. (3) Aynı anahtar HQ sunucusuna girilir. (4) HQ sayfası yayımlanır.
-  - **Bekleyen** — HQ sayfası. Canlı panel bu Mac'teki kaynaktan (`hq-panel`) farklı, güncel kaynak bulunmadan panel değiştirilmez.
+  - **HQ sayfası** — Hazır, yayımlanmadı. Canlı panelin doğrulanmış kopyası `~/Documents/Wearify/hq-panel-canli` (yerel git: `main` canlı hâl, `pulvenia` yeni sayfa). `hq-panel` klasörü eskidir, oradan yayımlanmaz. Panel Vercel'de, git deposuna bağlı değil. Anahtarın oradaki adı `PULVENIA_SUMMARY_KEY`. Yayından sonra paneldeki `app-two` kaydının adı Pulvenia yapılır.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
