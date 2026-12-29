@@ -9,7 +9,7 @@
 - **Yerel · HQ üye işlemleri (30 Aralık)** — `edge/hq-ozet` dalı, dağıtılmadı. Yeni `hq-admin` işlevi HQ'ya maskeli üye listesini, şifre taleplerini, davetleri ve temizlenmiş geri bildirimleri verir. Paket, hesap durumu, şifre kodu, davet ve geri bildirim takibi buradan değişir.
   - **Sınır** — Yalnız Pulvenia üyesi yönetilir, yönetici ve inceleme hesabı yönetilmez. Açık ad, e-posta ve gerçek kimlik çıkmaz. Koç bildirimlerinin metni hiç gitmez. Kural HQ deposunun `AGENTS.md` dosyasındadır.
   - **Anahtarlar** — `HQ_ADMIN_READ_KEY` ve `HQ_ADMIN_WRITE_KEY`: en az 32 karakter, birbirinden farklı. Değerleri sahip girer. Yoksa işlev 503 döner.
-  - **SQL** — `20261230000001_feedback_hq_status.sql` canlıya uygulanmadı, ayrı onay ister. Uygulanmadan yalnız geri bildirim ekranı çalışmaz.
+  - **SQL** — `20261230000001_feedback_hq_status.sql` 30 Aralık 2026'da canlıya uygulandı ve doğrulandı (kayıt `20261229224019`). Yalnız `app_feedback.hq_status` sütununu ekler.
   - **Sınandı** — `tests/hq-admin.cjs` ve yerel Supabase'in gerçek tabloları. Üretilen şifre kodunu motor kabul etti. Canlıda denenmedi.
   - **Taşınmayanlar** — üyeye tek tek bildirim, üye adına Garmin anahtarı girme ve geri bildirimi yapay zekâyla yeniden sınıflama. Panel kaldırılmadan önce karar ister.
 - **Yerel · HQ izleme verisi (30 Aralık)** — `edge/hq-ozet` dalı, dağıtılmadı. `hq-summary` işlevi `?view=monitoring` ile HQ'nun izleme ekranlarını besler: 30 günlük yapay zekâ kullanımı, kayıt hunisi, veritabanı ve zamanlayıcılar. Eski yanıt değişmedi, SQL gerekmez.
