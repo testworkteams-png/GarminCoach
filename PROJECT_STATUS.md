@@ -10,7 +10,7 @@
   - **Ayrım** — Pulvenia'yı en az bir kez açan hesaplar sayılır (`client_info.app`, `pulvenia_at`), inceleme hesabı sayılmaz. VitalArc'ı da kullanan üyenin yapay zekâ kullanımı ve geri bildirimi ayrılamaz.
   - **Test** — `tests/hq-summary.cjs`.
   - **Anahtar** — Aynı değer Supabase'de `HQ_SUMMARY_KEY`, Vercel'de `PULVENIA_SUMMARY_KEY` adıyla kayıtlı. Yenilenirse ikisi birlikte değişir ve HQ yeniden yayımlanır.
-  - **HQ sayfası** — Kaynak `~/Documents/Wearify/hq-panel-canli` (yerel git, `pulvenia` dalı, yayındaki hâl `canli-20261230` etiketi). `hq-panel` klasörü eskidir, oradan yayımlanmaz. Vercel yayını `dpl_9kEk6gYXnV7to88P5jnBZDZTqj2q`, geri dönüş `dpl_E9x6jee4iF7CpRBxqjU3XJBGNMXA`. Bekleyen: paneldeki `app-two` kaydının adı hâlâ VitalArc, Pulvenia yapılacak.
+  - **HQ sayfası** — Kaynak `~/Documents/Wearify/hq-panel-canli` (yerel git, `pulvenia` dalı, yayındaki hâl `canli-20261230-2` etiketi). `hq-panel` klasörü eskidir, oradan yayımlanmaz. Vercel yayını `dpl_H5Q9B3k2FDasbNV8Y24zummFFZ3A`, geri dönüş `dpl_9kEk6gYXnV7to88P5jnBZDZTqj2q`. Paneldeki `app-two` kaydı Pulvenia (`pulvenia.com`) oldu.
 - **Canlı Web / PWA:** `https://vitalarc.alidincerozdemir.com` (GitHub Pages — `main` dalı; eski `garmin.alidincerozdemir.com` v131 ile koddan kaldırıldı) · **Test kanalı (Beta):** `https://vitalarc.alidincerozdemir.com/beta/` (`staging` dalı, yalnız sahip hesabı; `Deploy VitalArc Pages` workflow)
 - **GitHub Deposu:** `https://github.com/testworkteams-png/GarminCoach.git`
 - **Supabase Proje ID:** `htooqswstuuzslvrgxsx`
