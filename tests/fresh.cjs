@@ -135,6 +135,8 @@ assert.equal(_manifest.theme_color, "#081117", "v451 manifest theme_color");
     await page.evaluate(async () => {
       const sleep = document.getElementById("ufuk-sleep");
       const check = (ok,msg) => { if (!ok) throw Error("Ufuk · "+msg); };
+      // Manzara kontrolleri normal günü varsayar. Özel günler aşağıda ayrıca denenir.
+      GarminThemeEngine.resolveHolidayTheme = () => null;
       localStorage.setItem(VitalArcFresh.preference("family"), "denge");
       await VitalArcFresh.authenticate(state.auth);
       check(document.documentElement.hasAttribute("data-ufuk"), "eski tercih Ufuk açar");
