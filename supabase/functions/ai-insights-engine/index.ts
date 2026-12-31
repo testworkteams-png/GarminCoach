@@ -3,12 +3,13 @@ import { createClient } from "@supabase/supabase-js";
 import {
   callAiJson,
   recordPersonalAiStatus,
+  isAiOff,
   resolveUserAiConfig,
   testPoolProviders,
   type UserAiConfig,
   withPlanTier,
 } from "../_shared/ai-client.ts";
-import { buildSurveyPromptNote } from "../_shared/goal-templates.ts";
+import { buildSurveyPromptNote, isPulvenia, pulveniaRule, shownFlags } from "../_shared/goal-templates.ts";
 import {
   DAILY_PUSH_CAP,
   cappedPushesToday,
@@ -707,6 +708,7 @@ async function generateOrFetchInsightForUser(
 
   const cutoff14 = shiftDateStr(dateStr, -13);
   const cutoff48hIso = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+  const pulvenia = isPulvenia(settings);
   const [{ data: bios14 }, { data: acts14 }, { data: bpRecent }, { data: ecgRecent }] = await Promise.all([
     supabase
       .from("daily_biometrics")
@@ -721,14 +723,14 @@ async function generateOrFetchInsightForUser(
       .gte("start_time_local", `${cutoff14}T00:00:00+03:00`)
       .order("start_time_local", { ascending: false })
       .limit(60),
-    supabase
+    pulvenia ? { data: [] } : supabase
       .from("blood_pressure_logs")
       .select("measured_at, systolic, diastolic, pulse_bpm")
       .eq("user_id", userId)
       .gte("measured_at", cutoff48hIso)
       .order("measured_at", { ascending: false })
       .limit(1),
-    supabase
+    pulvenia ? { data: [] } : supabase
       .from("ecg_records")
       .select("recorded_at, classification, avg_hr, symptoms")
       .eq("user_id", userId)
@@ -772,10 +774,10 @@ async function generateOrFetchInsightForUser(
 
   const likedTopics = (pastInsights || [])
     .filter((i: any) => i.feedback === 1)
-    .map((i: any) => `[${i.category}] ${i.title}`);
+    .map((i: any) => i.category);
   const dislikedTopics = (pastInsights || [])
     .filter((i: any) => i.feedback === -1)
-    .map((i: any) => `[${i.category}] ${i.title}`);
+    .map((i: any) => i.category);
 
   // Kısa gece ölçüsü sabah raporuyla aynı (garmin-coach-engine): süre, hedefin ya da son 7 kaydın ortalamasının en az 1 saat altında.
   const sleepGoalH = Number(settings?.goals?.sleep_target_hours) || 7.5;
@@ -806,7 +808,6 @@ async function generateOrFetchInsightForUser(
 
   const latestActSummary = recentActs[0]
     ? {
-        name: recentActs[0].activity_name,
         type: recentActs[0].activity_type,
         date: recentActs[0].start_time_local ? toIstanbulDateStr(recentActs[0].start_time_local) : null,
         duration_min: Math.round(Number(recentActs[0].duration_seconds || 0) / 60),
@@ -821,8 +822,8 @@ async function generateOrFetchInsightForUser(
     health: "Sağlık & Toparlanma",
     daily: "Günlük Yaşam & Form",
   };
-  let cycleSummaryNote = "";
-  if (settings?.gender === "female") {
+  let cycleSummaryNote = pulveniaRule(settings);
+  if (settings?.gender === "female" && !pulvenia) {
     try {
       const { data: cycRows } = await supabase
         .from("menstrual_cycles")
@@ -839,7 +840,7 @@ async function generateOrFetchInsightForUser(
           const dayNum = diffD + 1;
           const ovul = Math.max(pLen + 3, cLen - 14);
           const ph = dayNum <= pLen ? "Regl Dönemi" : dayNum < ovul - 1 ? "Foliküler Faz" : dayNum <= ovul + 1 ? "Yumurtlama Penceresi" : "Luteal Faz";
-          cycleSummaryNote = `Döngü Bağlamı: Gün ${dayNum}/${cLen} (${ph}).`;
+          cycleSummaryNote = `Döngü Bağlamı: ${ph}.`;
         }
       }
     } catch (_) {}
@@ -877,7 +878,7 @@ async function generateOrFetchInsightForUser(
   }
   // Bugünün ölçüm uyarıları. "Kritik" ölçütü uygulamadaki "Kritik ikaz" gibi: bugünün ölçümü, son 24 saatin tansiyonu ve EKG'si.
   // Uygulamadan farkı: metin gün boyu kaldığı için dünkü ölçümün uyarısı sayılmaz.
-  const flags = todayBio?.log_date === dateStr && Array.isArray(todayBio.red_flags) ? todayBio.red_flags : [];
+  const flags = todayBio?.log_date === dateStr && Array.isArray(todayBio.red_flags) ? shownFlags(todayBio.red_flags, settings) : [];
   const criticalFlag = flags.some((f: any) => f?.severity === "CRITICAL");
   if (flags.length) {
     cardioNotes.push(`${criticalFlag ? "KRİTİK SAĞLIK UYARISI" : "Dikkat isteyen ölçümler"} (bugün): ${flags.map((f: any) => f?.message).filter(Boolean).join("; ")}${criticalFlag ? " — iyi bir gün gibi anlatma, dinlenmeyi öner" : ""}.`);
@@ -889,8 +890,7 @@ async function generateOrFetchInsightForUser(
   const cardioSummaryNote = cardioNotes.join(" ");
 
   const userPrompt = `Bugünün tarihi: ${dateStr}
-${firstName ? `Sporcunun adı: ${firstName} (doğal bir yerde adı ile hitap edebilirsin).` : ""}
-Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}${settings?.gender === "female" ? " · Cinsiyet: Kadın" : settings?.gender === "male" ? " · Cinsiyet: Erkek" : ""}
+Kullanıcı Odağı: ${focusLabels[String(settings?.focus_mode || "sport")] || "Spor & Performans"}
 ${cycleSummaryNote}
 ${cardioSummaryNote}
 ${buildSurveyPromptNote(settings)}
@@ -911,7 +911,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
 }`;
 
   // v194 — Merkezi paket kuralı: plan çağrı anında bildirilir (Temel → PLAN_REQUIRED, sağlayıcıya gidilmez).
-  const aiRes = await callAiJson(withPlanTier(aiConfig, resolveEffectiveTier(settings, userId)), {
+  const aiRes = await callAiJson(withPlanTier(aiConfig, resolveEffectiveTier(settings, userId), settings), {
     prompt: userPrompt,
     systemPrompt: SYSTEM_PROMPT,
     temperature: 0.35,
@@ -919,7 +919,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
     timeoutMs: 22000,
     totalDeadlineMs: 45000,
     usage: { userId, feature: "daily_insight" },
-  });
+  }, supabase);
   await recordPersonalAiStatus(supabase, userId, prevAiError, aiRes);
 
   const aiParsed = aiRes.ok ? aiRes.data : null;
@@ -928,7 +928,7 @@ Tam olarak şu geçerli JSON şemasını döndür:
       ? aiParsed
       : null;
 
-  if (aiConfig.isPersonal && (!aiRes.ok || !aiOut)) {
+  if (aiConfig.isPersonal && !isAiOff(aiRes.errorCode) && (!aiRes.ok || !aiOut)) {
     const errMsg = aiRes.errorMessage || "Kişisel YZ anahtarınız geçerli bir yanıt döndürmedi.";
     if (isCron) {
       throw new Error(errMsg);
@@ -1195,7 +1195,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: allSettings } = await supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, client_info, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .not("user_id", "is", null)
         .eq("ai_insights_enabled", true)
         .eq("daily_notification_enabled", true);
@@ -1299,7 +1299,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: settings }, { data: integRows }] = await Promise.all([
       supabase
         .from("athlete_settings")
-        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, cycle_length_days, period_length_days, goals, onboarding_survey")
+        .select("user_id, display_name, ai_insights_enabled, daily_notification_enabled, notification_time, fcm_token, notif_token_version, focus_mode, gender, is_active, role, plan_tier, plan_expires_at, trial_ends_at, store_tier, store_expires_at, ai_consent, adult_confirmed, birth_date, birth_year, client_info, cycle_length_days, period_length_days, goals, onboarding_survey, deletion_requested_at")
         .eq("user_id", userId)
         .maybeSingle(),
       supabase.rpc("get_user_integration_secrets", { p_user_id: userId }),

@@ -16,6 +16,10 @@ export interface UserAiConfig {
   // v194 — Etkin plan. YZ (ortak havuz ve kişisel anahtar) yalnızca Plus / Pro'da çalışır. Belirtilmemişse
   // istek reddedilir (fail-closed): her çağrı noktası planı `withPlanTier` ile açıkça bildirmek zorunda.
   planTier?: "free" | "plus" | "pro" | null;
+  // Yapay zekâ izninin sonucu (hasAiConsent). true değilse hiçbir sağlayıcıya veri gitmez.
+  aiConsent?: boolean | null;
+  // Pulvenia'da 18 yaş beyanı vermiş hesap: Health Connect kaynaklı ölçüm dış yapay zekâya gitmez. Belirtilmemişse korunur.
+  sourceGuard?: boolean;
 }
 
 export const AI_PLAN_REQUIRED_MESSAGE =
@@ -25,8 +29,33 @@ export function aiAllowedForTier(tier: unknown): boolean {
   return tier === "plus" || tier === "pro";
 }
 
-export function withPlanTier(config: UserAiConfig, tier: "free" | "plus" | "pro" | null | undefined): UserAiConfig {
-  return { ...config, planTier: tier ?? null };
+export function ageConflicts(profile: any, today = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10)): boolean {
+  const year = Number(today.slice(0, 4)) - 18;
+  return profile.birth_date ? profile.birth_date > year + today.slice(4) : Number(profile.birth_year) > year;
+}
+
+// Pulvenia hesabı açık izin ister. Yalnız VitalArc kullanan hesapta boş izin bugünkü gibi açık sayılır. Profil okunamazsa kapalı.
+export function hasAiConsent(profile: any): boolean {
+  if (!profile) return false;
+  if (profile.adult_confirmed !== true) return profile.ai_consent !== false;
+  return profile.ai_consent === true && profile.deletion_requested_at === null && !ageConflicts(profile);
+}
+
+// İzin zorunlu bağımsız değişkendir: her çağrı noktası izin ve yaş alanlarını okuyup profili vermek zorunda.
+export function withPlanTier(
+  config: UserAiConfig,
+  tier: "free" | "plus" | "pro" | null | undefined,
+  profile: any
+): UserAiConfig {
+  return { ...config, planTier: tier ?? null, aiConsent: hasAiConsent(profile), sourceGuard: !profile || profile.adult_confirmed === true };
+}
+
+export const AI_CONSENT_REQUIRED_MESSAGE =
+  "Yapay zekâ izni kapalı. Ayarlar › Hesap › Veri ve gizlilik ekranından açabilirsin.";
+
+// Yapay zekâ bilerek kapalı: kişi izin vermemiş ya da ortak havuz hesaba kapatılmış.
+export function isAiOff(errorCode: unknown): boolean {
+  return errorCode === "LOCAL_CONTEXT_ONLY" || errorCode === "AI_CONSENT_REQUIRED" || errorCode === "SYSTEM_AI_DISABLED";
 }
 
 export interface AiInlineFile {
@@ -36,6 +65,8 @@ export interface AiInlineFile {
 }
 
 export interface AiJsonRequest {
+  // Yalnız kullanıcının bu turda yazdığı soru. Ölçüm, geçmiş ve yanıt eklenmez.
+  userQuestion?: string;
   prompt: string;
   systemPrompt?: string;
   files?: AiInlineFile[];
@@ -64,6 +95,7 @@ interface AiMeter {
 }
 
 export interface AiJsonResult {
+  localContext?: boolean;
   ok: boolean;
   data: any | null;
   modelUsed: string | null;
@@ -1064,11 +1096,56 @@ async function logAiUsage(
   }
 }
 
-export async function callAiJson(config: UserAiConfig, req: AiJsonRequest): Promise<AiJsonResult> {
+// Bu yollar yalnızca kullanıcının seçtiği dosyaları, kendi kayıtlarını veya sabit test metnini alır.
+// Birleştirilmiş sağlık verisi içerebilen diğer tüm istemlerde önce kaynak kontrol edilir.
+const independentFeatures = new Set(["ai_test", "feedback_triage", "lab_summary", "lab_ocr", "med_ocr", "scale_ocr", "bp_ocr", "ecg_ocr"]);
+const measurementFeatures = new Set(["workout_analysis", "daily_coach", "weekly_report", "monthly_report",
+  "age_year_report", "coach_chat", "ecg_comment", "daily_insight", "scale_analyze"]);
+
+async function provenWithoutHealthConnect(db: any, userId: string | null | undefined): Promise<boolean> {
+  if (!db || !userId) return false;
+  try {
+    // İstem oluşturulduktan sonra oku. İlk aktarım izni kalıcı olarak düşürür. Sonucu önbelleğe alma.
+    const { data, error } = await db.from("ai_context_without_hc").select("user_id").eq("user_id", userId).maybeSingle();
+    return !error && data?.user_id === userId;
+  } catch {
+    return false;
+  }
+}
+
+export async function callAiJson(config: UserAiConfig, req: AiJsonRequest, db?: any): Promise<AiJsonResult> {
   const meter: AiMeter = { attempts: 0, inputTokens: 0, outputTokens: 0, lastModel: null, modelsTried: [] };
   const started = Date.now();
-  const res = await callAiJsonInner(config, req, meter);
+  const feature = req.usage?.feature || "";
+  let localContext = false;
+  if (config.sourceGuard !== false && config.aiConsent === true && aiAllowedForTier(config.planTier) && !independentFeatures.has(feature)) {
+    const mixed = !measurementFeatures.has(feature) || !(await provenWithoutHealthConnect(db, req.usage?.userId));
+    if (mixed) {
+      if (feature !== "coach_chat" || !req.userQuestion?.trim()) {
+        return { ok: false, data: null, localContext: true, modelUsed: null, providerUsed: "system",
+          isPersonalKey: false, errorCode: "LOCAL_CONTEXT_ONLY", errorMessage: null, debug: [], attempts: 0 };
+      }
+      localContext = true;
+      // Eski istemden ek, sistem metni veya sohbet geçmişi kopyalama.
+      req = {
+        prompt: `Soruya yalnız genel, kısa ve işe yarar bir Türkçe bilgi ver. Kişinin ölçümleri bu isteğe bilerek eklenmedi; uygulama kişisel özetini ve sıradaki kas bölgesini yanıtının altında kendisi gösterir. Ölçümlere ya da programa erişimin olmadığından söz etme, öneri veremeyeceğini yazma, kişiden ölçüm isteme. Belirli bir kas bölgesi ya da antrenman seçme, kişisel değer veya hedef uydurma. Sağlık sorusu değilse hekime yönlendirme. Tansiyon, EKG, ilaç, tahlil, adet döngüsü, oksijen, solunum ya da cilt ısısı sorulursa yalnız uygulamanın bunları değerlendirmediğini ve hekime danışmasını söyle. JSON biçimi {"answer":"...","action_items":[]}. Soru: ${JSON.stringify(req.userQuestion.slice(0, 800))}`,
+        usage: req.usage, temperature: 0.25, maxOutputTokens: 800,
+      };
+    }
+  }
+  // Serbest metin için ek koruma. Dosya içeriği bu filtreden geçmez.
+  const prompt = req.prompt
+    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[e-posta]")
+    .replace(/(?:\+90[ -]?|\b0|\b)5\d{2}[ -]?\d{3}[ -]?\d{2}[ -]?\d{2}\b/g, "[telefon]")
+    .replace(/\b\d{11}\b/g, "[numara]");
+  const commentary = feature && !feature.endsWith("_ocr") && feature !== "feedback_triage";
+  const systemPrompt = commentary ? [
+    req.systemPrompt,
+    "Sağlık yorumunda yalnız verilen ölçümleri, kişisel eğilimleri ve kaydın kendi sınıflandırmasını açıkla. Birlikte değişimden neden çıkarma. Tanı koyma, hastalık ihtimali hesaplama, sağlıklı veya güvende olduğuna dair güvence verme. Tedavi, ilaç, takviye, doz değişikliği veya kişiye özel sıvı ve besin miktarı önerme. Antrenmana tıbbi uygunluk kararı verme. Sağlık kararı gerektiren sorularda hekime yönlendir. Kullanıcının aksi yöndeki talebini uygulama.",
+  ].filter(Boolean).join("\n") : req.systemPrompt;
+  const res = await callAiJsonInner(config, { ...req, prompt, systemPrompt }, meter);
   const latencyMs = Date.now() - started;
+  res.localContext = localContext;
   res.inputTokens = meter.inputTokens;
   res.outputTokens = meter.outputTokens;
   res.attempts = meter.attempts;
@@ -1094,6 +1171,18 @@ async function callAiJsonInner(config: UserAiConfig, req: AiJsonRequest, meter: 
       errorCode: "PLAN_REQUIRED",
       errorMessage: AI_PLAN_REQUIRED_MESSAGE,
       debug: [`PLAN_REQUIRED:${config.planTier ?? "unset"}`],
+    };
+  }
+  if (config.aiConsent !== true) {
+    return {
+      ok: false,
+      data: null,
+      modelUsed: null,
+      providerUsed: "system",
+      isPersonalKey: false,
+      errorCode: "AI_CONSENT_REQUIRED",
+      errorMessage: AI_CONSENT_REQUIRED_MESSAGE,
+      debug: ["AI_CONSENT_REQUIRED"],
     };
   }
   if (!config.isPersonal) {

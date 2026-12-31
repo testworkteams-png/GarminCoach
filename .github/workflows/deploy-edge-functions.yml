@@ -15,6 +15,8 @@ on:
           - parse-scale-screenshot
           - parse-lab-report
           - store-webhook
+          - hq-summary
+          - hq-admin
       mode:
         description: 'Normal veya acil'
         required: true
@@ -72,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$TARGET_FN" = "all" ]; then
-            for fn in garmin-coach-engine ai-insights-engine parse-scale-screenshot parse-lab-report store-webhook; do
+            for fn in garmin-coach-engine ai-insights-engine parse-scale-screenshot parse-lab-report store-webhook hq-summary hq-admin; do
               echo "Deploying $fn..."
               supabase functions deploy "$fn" --project-ref htooqswstuuzslvrgxsx --no-verify-jwt --yes
             done

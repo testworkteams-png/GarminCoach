@@ -169,6 +169,43 @@ async function run() {
         }
         console.log("61 rapor ve 1.220 sonuç eksiksiz okundu.");
       }
+      if (!visual && brand==="garmin") {
+        // Yapay zekâ izni: kapalıyken sunucu koç isteğini reddeder. Boş izin yalnız VitalArc kullanan hesapta açık sayılır.
+        const own = api+"/rest/v1/athlete_settings?user_id=eq."+user.id;
+        const [{adult_confirmed:declared}] = await (await page.request.get(own+"&select=adult_confirmed",{headers})).json();
+        const setConsent = async (ai_consent,adult_confirmed=false) => assert.equal((await page.request.patch(own,{headers,data:{ai_consent,adult_confirmed}})).status(),204);
+        const coach = async () => (await page.request.post(engine,{headers,data:{action:"askCoach",question:"Deneme"}})).json();
+        try {
+          for (const [value,adult] of [[false,false],[false,true],[null,true]]) {
+            await setConsent(value,adult);
+            assert.equal((await coach()).code,"AI_CONSENT_REQUIRED",`${value} ${adult}`);
+          }
+          for (const value of [null,true]) {
+            await setConsent(value);
+            assert.notEqual((await coach()).code,"AI_CONSENT_REQUIRED",String(value));
+          }
+        } finally {
+          await setConsent(null,declared);
+        }
+        console.log("Yapay zekâ izni sunucuda geçti.");
+        // Pulvenia kendini bildirir; aynı hesapta VitalArc açılınca son Pulvenia tarihi korunur. Bilinmeyen ad kaydedilmez.
+        const seen = async app => (await (await page.request.post(engine,{headers,data:{action:"reportClientInfo",web:"v1",platform:"browser",device:{},app}})).json()).client_info;
+        // Önceki denemenin işareti hesapta kalmış olabilir: bilinmeyen ad onu yenilemez.
+        const [other,again] = [await seen("baska"),await seen("baska")];
+        assert.deepEqual([other.app,again.app,again.pulvenia_at],[undefined,undefined,other.pulvenia_at]);
+        const first = await seen("pulvenia"), later = await seen();
+        assert.ok(first.app==="pulvenia" && Date.parse(first.pulvenia_at)>0);
+        assert.deepEqual([later.app,later.pulvenia_at],[undefined,first.pulvenia_at]);
+        const ask = async question => { const r = await (await page.request.post(engine,{headers,data:{action:"askCoach",question}})).json(); return r.reply?.answer || "yanıt yok: "+(r.code || r.error); };
+        try {
+          await setConsent(true);
+          assert.match(await ask("Tansiyonum nasıl?"),/değerlendirmez.*hekimine danış/);
+          assert.match(await ask("Deneme"),/Hazırlık Skorun/);
+        } finally {
+          await setConsent(null,declared);
+        }
+        console.log("Pulvenia bildirimi sunucuda geçti.");
+      }
       if (visual) {
         const skip = page.locator("[data-ob-skip]:visible").first();
         if (await skip.isVisible()) await skip.click();

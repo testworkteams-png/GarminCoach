@@ -40,6 +40,13 @@ def setup():
     if sql("select to_regclass('public.athlete_settings') is not null") == "t":
         if not accounts.exists() or sql("select count(*) from public.athlete_settings") != "3":
             sys.exit("Yerel tablolar mevcut. Otomatik silme veya üzerine yazma yapılmadı.")
+        for table, file in (("ai_context_without_hc", "20261226000006_ai_context_without_hc"), ("signup_attempts", "20261226000007_signup_limits")):
+            if sql(f"select to_regclass('public.{table}') is null") == "t":
+                sql("begin;\n" + Path(f"supabase/migrations/{file}.sql").read_text() + "\ncommit;")
+                sql("notify pgrst, 'reload schema'")
+        if sql("select count(*) from information_schema.columns where table_name='app_feedback' and column_name='hq_status'") == "0":
+            sql(Path("supabase/migrations/20261230000001_feedback_hq_status.sql").read_text())
+            sql("notify pgrst, 'reload schema'")
         sql(daily)
         print("Yerel şema kurulu. Eksik demo günleri tamamlandı.")
         return
@@ -158,6 +165,7 @@ def serve(mode):
                                env={**os.environ, **env, "BOT_SITE":f"http://127.0.0.1:{port}"})
             else:
                 subprocess.run(["node","tests/local.cjs"],check=True)
+                subprocess.run(["node","tests/signup-compat.cjs"],check=True,env={**os.environ, **env})
         finally:
             if server.poll() is None:
                 server.terminate()

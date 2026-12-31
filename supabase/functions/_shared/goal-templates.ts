@@ -75,6 +75,41 @@ export const GOAL_TEMPLATES: Record<GoalKey, GoalTemplate> = {
   },
 };
 
+// Pulvenia spor, uyku ve kilo uygulamasıdır; VitalArc ile aynı hesapları kullanır. Uygulama açılışta kendini `client_info` içinde
+// bildirir. O hesabın yapay zekâ metinlerine ve toparlanma uyarılarına tansiyon, EKG, döngü, oksijen, solunum ve cilt ısısı girmez.
+// Metinler iki uygulamada ortak kaydedildiği için, VitalArc'ı da açan hesapta son Pulvenia kullanımından sonra 30 gün sürer.
+const PULVENIA_MS = 30 * 86400000;
+const PULVENIA_HEALTH: GoalTemplate = {
+  label: "günlük form",
+  focus: "dinlenik nabız, HRV, uyku süresi ve düzeni, adım; kişinin kendi normalinden sapan değerler",
+  daily: "kişinin normalinden sapan bir değer varsa sakin biçimde öne çıkar, yoksa sürdürülebilir bir alışkanlık öner",
+  workout: "seansın kondisyona katkısını ve yoğunluğunu anlat",
+  weekly: "dinlenik nabız, uyku ve hareket eğilimini ve düzenliliğini değerlendir",
+  chat: "cevabı uyku, hareket ve toparlanmaya bağla",
+  avoid: "tanı koyma, hastalık ya da tedavi yorumu",
+};
+const PULVENIA_RULE = "Bu uygulama spor, uyku ve kilo içindir. Tansiyon, EKG, ilaç, tahlil, adet döngüsü, oksijen, solunum ve cilt ısısı hakkında değerlendirme yapma; kullanıcı sorarsa uygulamanın bunları değerlendirmediğini ve hekime danışmasını tek cümleyle söyle";
+const MEDICAL_WORDS = /tansiyon|\bekg\b|afib|ilaç|tahlil|\bregl\b|adet|döngü|luteal|foliküler|oksijen|spo[2₂]|solunum|cilt ısı|deri sıcak/i;
+
+export function isPulvenia(settings: any): boolean {
+  const ci = settings?.client_info;
+  return ci?.app === "pulvenia" || Date.now() - Date.parse(ci?.pulvenia_at || "") < PULVENIA_MS;
+}
+/** Pulvenia'da yalnız toparlanma uyarıları kalır (uygulamadaki `sportRows` ile aynı). */
+export function shownFlags(flags: any[], settings: any): any[] {
+  return isPulvenia(settings) ? flags.filter((f: any) => ["RHR", "HRV", "SLEEP_STRESS"].includes(f?.metric)) : flags;
+}
+export function pulveniaRule(settings: any): string {
+  return isPulvenia(settings) ? PULVENIA_RULE : "";
+}
+/** Pulvenia'da açıkça tıbbi soru yapay zekâya gitmez, sabit yanıt alır. Büyük harf ve Türkçe harfsiz yazım da tanınır. */
+export function pulveniaMedicalAnswer(question: string, settings: any): string | null {
+  const q = question.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/\p{M}/gu, "");
+  return isPulvenia(settings) && /tansiyon|kan basinc|\bekg|\bafib|\bilac|tahlil|\bregl|\badet (?:dongu|gor|gun|kanama)|\bspo[2₂]/.test(q)
+    ? "Pulvenia spor, uyku ve kilo içindir. Tansiyon, EKG, ilaç, tahlil ve adet döngüsünü değerlendirmez. Bu konuda hekimine danış."
+    : null;
+}
+
 const FREQ_MAP: Record<string, string> = {
   "0-1": "haftada 0-1 gün", "2-3": "haftada 2-3 gün", "4-5": "haftada 4-5 gün", "6+": "haftada 6+ gün",
 };
@@ -110,9 +145,11 @@ export function coachHrvLine(today: unknown, avg7: number | null, settings: any)
 }
 
 /** Son 3 sohbet; aynı soru yeniden sorulursa eski yanıtı çıkarılır ki model onu kopyalamasın. */
-export function coachChatMemory(history: unknown, question: string): any[] {
+export function coachChatMemory(history: unknown, question: string, settings?: any): any[] {
   const key = (q: unknown) => String(q ?? "").trim().toLocaleLowerCase("tr");
-  return (Array.isArray(history) ? history : []).slice(-3).filter((h: any) => key(h?.q) !== key(question));
+  return (Array.isArray(history) ? history : []).slice(-3).filter((h: any) => key(h?.q) !== key(question))
+    .filter((h: any) => !isPulvenia(settings) || !MEDICAL_WORDS.test(`${h?.q} ${h?.a}`))
+    .map((h: any) => ({ q: String(h?.q || "").slice(0, 300), a: String(h?.a || "").slice(0, 500) }));
 }
 
 const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
@@ -136,9 +173,10 @@ export function buildSurveyPromptNote(settings: any, feature?: GoalFeature): str
   const sv = settings?.onboarding_survey;
   if (!sv || typeof sv !== "object") return "";
   const goals = surveyGoals(settings);
+  const template = (g: GoalKey) => g === "health" && isPulvenia(settings) ? PULVENIA_HEALTH : GOAL_TEMPLATES[g];
   const acts = arr(sv.activities).map((a) => ACT_MAP[a]).filter(Boolean);
   const profile = [
-    goals.length ? `Hedefleri: ${goals.map((g) => GOAL_TEMPLATES[g].label).join(", ")}` : null,
+    goals.length ? `Hedefleri: ${goals.map((g) => template(g).label).join(", ")}` : null,
     FREQ_MAP[String(sv.freq)] ? `Hareket sıklığı: ${FREQ_MAP[String(sv.freq)]}` : null,
     acts.length ? `Aktiviteleri: ${acts.join(", ")}` : null,
     TONE_MAP[String(sv.tone)] ? `Üslup: ${TONE_MAP[String(sv.tone)]}` : null,
@@ -147,14 +185,14 @@ export function buildSurveyPromptNote(settings: any, feature?: GoalFeature): str
 
   const lines = [`Kullanıcı Anketi — ${profile.join(" · ")}.`];
   if (goals.length) {
-    const main = GOAL_TEMPLATES[goals[0]];
+    const main = template(goals[0]);
     lines.push(`Ana hedef (${main.label}) — öncelikli veriler: ${main.focus}.`);
     if (feature) lines.push(`Bu yanıtta: ${main[feature]}.`);
     if (goals[1]) {
-      const second = GOAL_TEMPLATES[goals[1]];
+      const second = template(goals[1]);
       lines.push(`İkinci hedef (${second.label}) — ilgili veri varsa kısaca değin: ${second.focus}.`);
     }
-    const avoids = goals.slice(0, 2).map((g) => GOAL_TEMPLATES[g].avoid);
+    const avoids = goals.slice(0, 2).map((g) => template(g).avoid);
     lines.push(`Kaçın: ${avoids.join("; ")}.`);
     lines.push("Öneriyi ana hedefe bağla; ilgili veri yoksa uydurma, genel bir öneriyle yetin.");
   } else {

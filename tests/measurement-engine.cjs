@@ -103,7 +103,7 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
   const beginner = db([walk(5)]);
   const report = new Function("supabase",stripTypeScriptTypes(`${source.slice(from,to)}
     async function build() {
-      const userId = "test", ist = {dateStr:"2025-02-11"}, bio = {}, activeSettings = null, firstName = "", athletePromptCtx = "", readiness = 70, redFlags = [], eveningWeather = {};
+      const userId = "test", ist = {dateStr:"2025-02-11"}, bio = {}, activeSettings = null, firstName = "", athletePromptCtx = "", readiness = 70, redFlags = [], alerts = [], eveningWeather = {};
       const coachHrvLine = () => "HRV", recentWorkoutsForPlan = acts => acts.length;
       ${part(source,"    const [{ data: ctxBios }","    const canDailyAi")}
       return prompt;
@@ -112,12 +112,15 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
   assert.match(known,/"recommended_rotation":\{"id":"chest_arms"/);
   assert.match(known,/Son antrenmanlar: 12\./);
   assert.match(unknown,/"Göğüs":"bilinmiyor".*"recommended_rotation":null/);
-  const chat = new Function("supabase","data",stripTypeScriptTypes(`${source.slice(from,to)}
+  const chat = new Function("supabase","data",stripTypeScriptTypes(`${part(source,"const knownCity =","\n\n")}
+    ${source.slice(from,to)}
+    ${part(readFileSync("supabase/functions/_shared/ai-client.ts","utf8"),"export function ageConflicts","// İzin zorunlu").replace(/^export /gm,"")}
     async function ask() {
-      const action = "askCoach", body = {question:"Bugün ne yapayım?"}, effectiveTier = "pro", userId = "test", settings = null, integration = null;
+      const toIstanbulDateStr = time => time.slice(0,10);
+      const action = "askCoach", body = {question:"Bugün ne yapayım?"}, effectiveTier = "pro", userId = "test", settings = {adult_confirmed:true,ai_consent:true,deletion_requested_at:null}, integration = null;
       const aiConfig = {isPersonal:false}, ist = {dateStr:"2025-02-11"};
       const hasPlanTier = () => true, checkAiQuota = async () => true, formatAthleteFirstName = () => "", computeMenstrualPhaseContext = () => null;
-      const buildAthletePromptContext = () => "", coachChatStyle = () => ({}), coachHrvLine = () => "HRV", coachChatMemory = () => [];
+      const buildAthletePromptContext = () => "", coachChatStyle = () => ({}), coachHrvLine = () => "HRV", coachChatMemory = () => [], pulveniaMedicalAnswer = () => null;
       let sent;
       const callUserAiJson = async (...args) => { sent = args[3]; return {ok:Boolean(data),data,debug:[]}; };
       const reply = body => ({...body.reply,prompt:sent});
@@ -127,6 +130,7 @@ const run = new Function("action","readings","effectiveTier",stripTypeScriptType
   const offline = await chat(walker);
   assert.equal(offline.suggested_rotation,"chest_arms");
   assert.match(offline.answer,/Sıradaki kuvvet bölgen Göğüs & Kol\. /);
+  assert.doesNotMatch(offline.prompt,/"start":|"name":/);
   assert.equal((await chat(walker,says("chest_arms"))).suggested_rotation,"chest_arms");
   assert.equal((await chat(walker,says("core_legs"))).suggested_rotation,null);
   const empty = await chat(beginner);
